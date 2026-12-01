@@ -116,10 +116,8 @@ impl EventEmitter<DroppedPaths> for MarkView {}
 impl MarkView {
     pub fn new(doc: Doc, saved: String, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let text = doc.lock().expect("the text lock").current.clone();
-        let mode = match text.len() > LARGEST_READ {
-            true => Mode::Source,
-            false => Mode::Visual,
-        };
+        // New and opened text start as source. Editing and preview stay a choice.
+        let mode = Mode::Source;
         let view = cx.weak_entity();
         let document = cx.new(|cx| {
             let mut document = MarkdownDocument::new(text, mode.shown(), window, cx);

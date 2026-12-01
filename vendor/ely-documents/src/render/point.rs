@@ -169,7 +169,7 @@ impl Draw<'_> {
     }
 
     /// A code block; its lines start at source byte `from`.
-    pub(super) fn point_code(
+    pub(crate) fn point_code(
         &self,
         element: AnyElement,
         layout: Option<TextLayout>,

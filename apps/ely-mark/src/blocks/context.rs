@@ -53,6 +53,7 @@ fn switch(desk: &Entity<Desk>, mode: Mode, cx: &mut VisualTestContext) {
 #[gpui::test]
 fn paste_from_the_menu_lands_at_the_pressed_caret(cx: &mut TestAppContext) {
     let (desk, cx, _files) = opened("Intro\n", cx);
+    switch(&desk, Mode::Visual, cx);
     cx.write_to_clipboard(ClipboardItem::new_string("New ".into()));
     right_on(0, 0, cx);
     choose("down", cx);
@@ -61,7 +62,8 @@ fn paste_from_the_menu_lands_at_the_pressed_caret(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_link_opens_and_copies_its_address(cx: &mut TestAppContext) {
-    let (_desk, cx, _files) = opened("[docs](https://x.test)\n", cx);
+    let (desk, cx, _files) = opened("[docs](https://x.test)\n", cx);
+    switch(&desk, Mode::Visual, cx);
     right_on(0, 1, cx);
     choose("down", cx);
     assert_eq!(cx.opened_url().as_deref(), Some("https://x.test"));
@@ -73,6 +75,7 @@ fn a_link_opens_and_copies_its_address(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_code_block_copies_its_code_and_deletes_by_name(cx: &mut TestAppContext) {
     let (desk, cx, _files) = opened("```rust\nlet x = 1;\n```\n\nNext\n", cx);
+    switch(&desk, Mode::Visual, cx);
     right_on(0, 0, cx);
     choose("down down down", cx);
     assert_eq!(clipboard(cx).as_deref(), Some("let x = 1;"));
@@ -88,6 +91,7 @@ fn a_code_block_copies_its_code_and_deletes_by_name(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_quote_is_deleted_from_the_last_row(cx: &mut TestAppContext) {
     let (desk, cx, _files) = opened("> quoted\n\nNext\n", cx);
+    switch(&desk, Mode::Visual, cx);
     right_on(0, 1, cx);
     choose("up", cx);
     let text = current(&desk, cx);
@@ -97,6 +101,7 @@ fn a_quote_is_deleted_from_the_last_row(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_picture_shows_its_file_or_goes(cx: &mut TestAppContext) {
     let (desk, cx, _files) = opened("Lead.\n\n![pic](missing.png)\n", cx);
+    switch(&desk, Mode::Visual, cx);
     right_on(1, 1, cx);
     choose("down", cx);
     assert_eq!(toasted(&desk, "no file here", cx), 1);
@@ -121,6 +126,7 @@ fn source_cuts_the_selection_a_right_press_keeps(cx: &mut TestAppContext) {
 #[gpui::test]
 fn an_open_block_copies_its_selection_and_stays(cx: &mut TestAppContext) {
     let (desk, cx, _files) = opened("Intro words\n", cx);
+    switch(&desk, Mode::Visual, cx);
     let block = cx.debug_bounds("markdown-block-0").expect("drawn");
     cx.simulate_mouse_down(block.center(), MouseButton::Left, Modifiers::none());
     cx.simulate_mouse_up(block.center(), MouseButton::Left, Modifiers::none());
@@ -248,6 +254,7 @@ fn a_later_rich_copy_with_the_same_text_outlives_a_pending_conversion(cx: &mut T
 #[gpui::test]
 fn a_shut_menu_stays_shut_when_its_tab_returns(cx: &mut TestAppContext) {
     let (desk, cx, files) = opened("alpha\n", cx);
+    switch(&desk, Mode::Visual, cx);
     right_on(0, 1, cx);
     assert!(cx.debug_bounds("menu-button-0-0").is_some(), "opened");
     cx.simulate_keystrokes("escape");

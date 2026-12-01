@@ -176,3 +176,33 @@ fn preview_dragging_a_link_selects_instead_of_opening_it(cx: &mut TestAppContext
     );
     assert_eq!(cx.opened_url(), None);
 }
+
+#[gpui::test]
+fn a_preview_code_block_copies_its_text_from_the_corner(cx: &mut TestAppContext) {
+    let source = "```rust\nlet x = 1;\n```\n\n    plain\n";
+    let (document, cx) = open(source, MarkdownMode::Source, cx);
+    let fenced = Box::leak(
+        format!("markdown-code-copy-{}", source.find("let x").expect("code")).into_boxed_str(),
+    );
+    let indented = Box::leak("markdown-code-copy-0".to_string().into_boxed_str());
+    assert!(cx.debug_bounds(fenced).is_none());
+    document.update_in(cx, |document, window, cx| {
+        document.set_mode(MarkdownMode::Visual, window, cx)
+    });
+    frames(cx);
+    assert!(cx.debug_bounds(fenced).is_none());
+    document.update_in(cx, |document, window, cx| {
+        document.set_mode(MarkdownMode::Preview, window, cx)
+    });
+    frames(cx);
+    let copy_at = |cx: &mut VisualTestContext, selector: &'static str| {
+        let bounds = cx.debug_bounds(selector).expect("copy");
+        cx.write_to_clipboard(ClipboardItem::new_string("before".into()));
+        cx.simulate_click(bounds.center(), Modifiers::none());
+        cx.run_until_parked();
+        cx.read_from_clipboard().and_then(|item| item.text())
+    };
+    assert_eq!(copy_at(cx, fenced).as_deref(), Some("let x = 1;"));
+    assert_eq!(copy_at(cx, indented).as_deref(), Some("plain"));
+    assert_eq!(text(&document, cx), source);
+}

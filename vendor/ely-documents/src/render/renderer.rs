@@ -27,6 +27,7 @@ impl RenderOnce for MarkdownRenderer {
                 cell: None,
                 tasks: &None,
                 select: None,
+                copy_code: false,
             },
             next: std::cell::Cell::new(0),
             sections: &self.sections,

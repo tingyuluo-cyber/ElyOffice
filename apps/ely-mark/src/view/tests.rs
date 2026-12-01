@@ -65,6 +65,7 @@ fn focused(view: &Entity<MarkView>, cx: &mut VisualTestContext) {
 fn visual_typing_surrounds_the_selection_in_one_undo(cx: &mut TestAppContext) {
     let original = "前 我是猫 后\n";
     let (view, cx) = open(original, cx);
+    view.update_in(cx, |view, window, cx| view.switch(Mode::Visual, window, cx));
     let picked = "前 ".len().."前 我是猫".len();
     let document = view.read_with(cx, |view, _| view.document().clone());
     document.update_in(cx, |document, window, cx| {
@@ -87,6 +88,7 @@ fn visual_typing_surrounds_the_selection_in_one_undo(cx: &mut TestAppContext) {
 fn visual_backticks_save_a_fenced_block_with_its_original_line_endings(cx: &mut TestAppContext) {
     let original = "一行\r\n第二行\r\n";
     let (view, cx) = open(original, cx);
+    view.update_in(cx, |view, window, cx| view.switch(Mode::Visual, window, cx));
     let document = view.read_with(cx, |view, _| view.document().clone());
     document.update_in(cx, |document, window, cx| {
         document.show_match(0.."一行\n第二行".len(), window, cx);
@@ -275,7 +277,8 @@ fn undo_brings_back_a_text_emptied_in_source(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_new_empty_file_takes_typing_in_visual(cx: &mut TestAppContext) {
     let (view, cx) = open("", cx);
-    assert_eq!(view.read_with(cx, |view, _| view.mode), Mode::Visual);
+    assert_eq!(view.read_with(cx, |view, _| view.mode), Mode::Source);
+    view.update_in(cx, |view, window, cx| view.switch(Mode::Visual, window, cx));
     focused(&view, cx);
     cx.simulate_input("Hi");
     assert_eq!(current(&view, cx), "Hi");
@@ -458,12 +461,12 @@ fn a_wheel_beside_the_text_scrolls_it(cx: &mut TestAppContext) {
     crate::desk::tests::open(&desk, &path, cx);
     let view = desk.read_with(cx, |desk, _| desk.active_view().expect("a tab"));
     cx.run_until_parked();
-    // Left of the first block is margin, not text.
-    let block = cx.debug_bounds("markdown-block-0").expect("the first block");
+    // Left of the first line is margin, not text.
+    let line = cx.debug_bounds("editor-line-0").expect("the first line");
     let top = |cx: &mut VisualTestContext| cx.update(|_, app| view.read(app).place(app).top);
     let before = top(cx);
     cx.simulate_event(ScrollEvent {
-        position: point(block.left() - px(20.), block.center().y),
+        position: point(line.left() - px(20.), line.center().y),
         delta: ScrollDelta::Pixels(point(px(0.), px(-600.))),
         ..Default::default()
     });

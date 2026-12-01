@@ -176,9 +176,9 @@ fn reading_returns_to_the_editing_mode_and_width(cx: &mut TestAppContext) {
     let edit_width = seen(cx).1;
     assert!(edit_width.is_some());
     click(cx, "toggle wide-edit");
-    assert_eq!(seen(cx), (Mode::Visual, None));
-    cx.simulate_keystrokes(secondary!("/"));
     assert_eq!(seen(cx), (Mode::Source, None));
+    cx.simulate_keystrokes(secondary!("/"));
+    assert_eq!(seen(cx), (Mode::Visual, None));
     cx.simulate_keystrokes(secondary!("e"));
     assert_eq!(seen(cx), (Mode::Preview, edit_width));
     assert!(desk.read_with(cx, |desk, _| desk.exporting.is_none()));
@@ -197,11 +197,11 @@ fn reading_returns_to_the_editing_mode_and_width(cx: &mut TestAppContext) {
     let body = cx.debug_bounds("shell-body").expect("editor");
     assert!(map.bottom() <= body.bottom());
     cx.simulate_keystrokes(secondary!("e"));
-    assert_eq!(seen(cx), (Mode::Source, None));
+    assert_eq!(seen(cx), (Mode::Visual, None));
     click(cx, "toggle wide-edit");
-    assert_eq!(seen(cx), (Mode::Source, edit_width));
-    cx.simulate_keystrokes(secondary!("/"));
     assert_eq!(seen(cx), (Mode::Visual, edit_width));
+    cx.simulate_keystrokes(secondary!("/"));
+    assert_eq!(seen(cx), (Mode::Source, edit_width));
     cx.simulate_keystrokes(secondary!("e"));
     assert_eq!(seen(cx), (Mode::Preview, None));
     let saved_look = crate::look::load(&data.path().join("look.json")).expect("saved width");
@@ -226,10 +226,12 @@ fn reading_shortcut_can_toggle_source_directly(cx: &mut TestAppContext) {
     desk::tests::open(&desk, &path, cx);
     let view = desk.read_with(cx, |desk, _| desk.active_view().expect("opened note"));
     let seen = |cx: &mut VisualTestContext| view.read_with(cx, |view, _| view.mode);
-    assert_eq!(seen(cx), Mode::Visual);
+    assert_eq!(seen(cx), Mode::Source);
     cx.simulate_keystrokes(secondary!("e"));
     assert_eq!(seen(cx), Mode::Preview);
     cx.simulate_keystrokes(secondary!("e"));
+    assert_eq!(seen(cx), Mode::Source);
+    click(cx, "toggle visual");
     assert_eq!(seen(cx), Mode::Visual);
 
     cx.update(|window, cx| window.dispatch_action(Box::new(crate::look::SourceReading), cx));

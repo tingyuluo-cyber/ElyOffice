@@ -79,6 +79,7 @@ impl MarkdownDocument {
                         cell: cell.as_ref(),
                         tasks: &tasks,
                         select: gather.as_ref(),
+                        copy_code: self.mode == MarkdownMode::Preview,
                     },
                     self.look.scale,
                     cx,

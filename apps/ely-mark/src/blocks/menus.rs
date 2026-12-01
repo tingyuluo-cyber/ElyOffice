@@ -49,6 +49,7 @@ fn edit_menu(cx: &App) -> Menu {
 #[gpui::test]
 fn a_menu_formats_the_open_blocks_selection(cx: &mut TestAppContext) {
     let (desk, cx, _files) = opened("alpha beta\n", cx);
+    desk.update_in(cx, |desk, window, cx| desk.switch(Mode::Visual, window, cx));
     select_alpha(&desk, cx);
     choose(super::format_menu, 1, cx);
     assert_eq!(current(&desk, cx), "**alpha** beta\n");
@@ -57,6 +58,7 @@ fn a_menu_formats_the_open_blocks_selection(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_menu_copies_the_open_blocks_selection(cx: &mut TestAppContext) {
     let (desk, cx, _files) = opened("alpha beta\n", cx);
+    desk.update_in(cx, |desk, window, cx| desk.switch(Mode::Visual, window, cx));
     select_alpha(&desk, cx);
     // Copy as Markdown, after Copy as Plain Text.
     choose(edit_menu, 2, cx);
@@ -81,6 +83,7 @@ fn delete_table_from_the_menu_is_one_undo_step(cx: &mut TestAppContext) {
 #[gpui::test]
 fn delete_table_in_an_open_block_keeps_keyboard_undo(cx: &mut TestAppContext) {
     let (desk, cx, _files) = opened(TABLED, cx);
+    desk.update_in(cx, |desk, window, cx| desk.switch(Mode::Visual, window, cx));
     let bounds = cx.debug_bounds("markdown-block-1").expect("the table");
     let at = point(bounds.left() + px(4.), bounds.top() + px(4.));
     cx.simulate_click(at, Modifiers::none());

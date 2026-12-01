@@ -38,6 +38,7 @@ fn text_reads_typing_replaces_in_one_step_and_saves(cx: &mut TestAppContext) {
     std::fs::write(&path, "# Cat\n\ncat Cat 世界 😀 cat\n").expect("a file");
     let (desk, cx) = start(cx, data.path());
     open(&desk, &path, cx);
+    desk.update_in(cx, |desk, window, cx| desk.switch(Mode::Visual, window, cx));
     let file = path.display().to_string();
     let listed = ask(&desk, &["docs"], cx).expect("docs");
     assert_eq!(dunce::canonicalize(&listed).ok(), dunce::canonicalize(&path).ok(), "{listed}");

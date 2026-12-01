@@ -108,6 +108,8 @@ fn body_digits_are_even_in_visual_and_preview() {
         body.iter().all(|font| font.features.0.contains(&("tnum".into(), 1)))
     };
     open(&desk, &path, cx);
+    let view = desk.read_with(cx, |desk, _| desk.active_view().expect("a tab"));
+    view.update_in(cx, |view, window, cx| view.switch(Mode::Visual, window, cx));
     assert!(even("Georgia", cx), "visual digits are even");
     let view = desk.read_with(cx, |desk, _| desk.active_view().expect("a tab"));
     view.update_in(cx, |view, window, cx| view.switch(Mode::Preview, window, cx));

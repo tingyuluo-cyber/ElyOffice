@@ -108,7 +108,6 @@ fn format_keys_wrap_the_caret_word(cx: &mut TestAppContext) {
 #[gpui::test]
 fn ctrl_slash_toggles_source_inside_the_code_editor(cx: &mut TestAppContext) {
     let (desk, cx, _files) = opened("a\n", cx);
-    press("secondary-/", cx);
     assert_eq!(mode(&desk, cx), Mode::Source);
     let editor = document(&desk, cx).read_with(cx, |document, _| document.editor().clone());
     let focus = editor.read_with(cx, |editor, cx| editor.focus_handle(cx));
@@ -129,7 +128,6 @@ fn a_refused_command_says_why(cx: &mut TestAppContext) {
 #[gpui::test]
 fn alt_arrows_move_a_table_row(cx: &mut TestAppContext) {
     let (desk, cx, _files) = opened("| A | B |\n| - | - |\n| 1 | 2 |\n", cx);
-    press("secondary-/", cx);
     document(&desk, cx).update(cx, |document, cx| document.set_caret(2, 2, cx));
     press("alt-up", cx);
     assert_eq!(
@@ -157,7 +155,6 @@ fn copy_as_markdown_and_paste_as_plain_text(cx: &mut TestAppContext) {
     let copied = cx.read_from_clipboard().and_then(|item| item.text());
     assert_eq!(copied.as_deref(), Some("a **b**\n"));
     cx.write_to_clipboard(ClipboardItem::new_string("*x*".into()));
-    press("secondary-/", cx);
     press("secondary-shift-v", cx);
     assert_eq!(current(&desk, cx), "*x*a **b**\n");
 }

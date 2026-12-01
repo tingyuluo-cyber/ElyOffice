@@ -9,19 +9,18 @@ use gpui::{
 use super::{
     Latex,
     contents::anchor,
-    diagram::Diagram,
     failed,
     picture::{Picture, Pictures},
     tree::{Inline, Node, Style, parse},
 };
 use crate::{
-    editor::{code_colors, code_colors_with},
     navigation::{Anchor, Sections},
     primitives::FocusRing as _,
-    theme::{ActiveTheme, Radius, TextSize},
+    theme::{ActiveTheme, TextSize},
 };
 
 mod blocks;
+mod code;
 mod math_text;
 mod point;
 mod renderer;
@@ -165,6 +164,8 @@ pub(crate) struct Hooks<'a> {
     pub cell: Option<&'a OpenCell>,
     pub tasks: &'a Option<TaskHooks>,
     pub select: Option<&'a Gather>,
+    /// Preview draws a copy control on each code block.
+    pub copy_code: bool,
 }
 
 /// Headings and strong text share one weight.
@@ -344,53 +345,7 @@ impl Draw<'_> {
                 language,
                 text,
                 from,
-            } => {
-                if language.as_deref() == Some("mermaid") {
-                    let diagram = Diagram::new(self.key("diagram"), text.clone());
-                    return self.point_code(diagram.into_any_element(), None, text, *from);
-                }
-                if let Some(draw) = self.code {
-                    return draw(
-                        self.key("code"),
-                        language.clone().map(Into::into),
-                        text.clone().into(),
-                    );
-                }
-                // A named fence reads as its language; prose stays plain.
-                let styles = match language.as_deref() {
-                    Some(name) => crate::forms::syntax_fenced(name)
-                        .map_or_else(Vec::new, |syntax| code_colors_with(text, syntax, cx)),
-                    None => code_colors(text, cx),
-                };
-                let over = self
-                    .select
-                    .map_or_else(Vec::new, |select| select.over(text, cx));
-                let styles = crate::editor::stack(styles.into_iter().chain(over).collect());
-                let code = StyledText::new(text.clone()).with_highlights(styles);
-                let layout = code.layout().clone();
-                if let Some(select) = self.select {
-                    select.push(text, layout.clone(), &[]);
-                }
-                let block = div()
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .p_3()
-                    .rounded(theme.radius(Radius::Md))
-                    .bg(colors.sunken)
-                    .font_family(theme.mono_family.clone())
-                    .text_size(theme.text_size(TextSize::Sm) * self.scale)
-                    .text_color(colors.syntax.variable)
-                    .children(language.clone().map(|name| {
-                        div()
-                            .text_size(theme.text_size(TextSize::Xs) * self.scale)
-                            .text_color(colors.fg_subtle)
-                            .child(name)
-                    }))
-                    .child(code)
-                    .into_any_element();
-                self.point_code(block, Some(layout), text, *from)
-            }
+            } => self.code_block(language, text, *from, cx),
             Node::List { start, items } => self.list(start, items, cx),
             Node::Table { aligns, head, rows } => self.table(aligns, head, rows, cx),
             Node::Rule => div()
