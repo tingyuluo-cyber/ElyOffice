@@ -12,6 +12,8 @@ actions!(
         New,
         Open,
         OpenFolder,
+        DailyNote,
+        ChooseDailyTemplate,
         Save,
         SaveAs,
         Rename,
@@ -96,6 +98,18 @@ pub const OPEN_FOLDER: Command = Command {
     blocked: None,
     action: || Box::new(OpenFolder),
 };
+pub const DAILY_NOTE: Command = Command {
+    id: "file.daily_note",
+    keys: secondary!("shift-d"),
+    blocked: None,
+    action: || Box::new(DailyNote),
+};
+const CHOOSE_DAILY_TEMPLATE: Command = Command {
+    id: "file.daily_template",
+    keys: "",
+    blocked: None,
+    action: || Box::new(ChooseDailyTemplate),
+};
 const SAVE: Command = Command {
     id: "file.save",
     keys: secondary!("s"),
@@ -130,13 +144,15 @@ const PRINT: Command = Command {
 pub const FILE: [&Command; 6] = [&NEW, &OPEN, &SAVE, &SAVE_AS, &EXPORT, &PRINT];
 /// A document app that also renames its files.
 pub const RENAMING: [&Command; 7] = [&NEW, &OPEN, &SAVE, &SAVE_AS, &RENAME, &EXPORT, &PRINT];
-pub const MARKDOWN: [&Command; 8] = [
+pub const MARKDOWN: [&Command; 10] = [
     &NEW, &OPEN, &OPEN_FOLDER, &SAVE, &SAVE_AS, &RENAME, &EXPORT, &PRINT,
+    &DAILY_NOTE, &CHOOSE_DAILY_TEMPLATE,
 ];
 pub const SIDE_EXPORT_KEYS: &str = secondary!("alt-e");
-pub const MARKDOWN_SIDE: [&Command; 8] = [
+pub const MARKDOWN_SIDE: [&Command; 10] = [
     &NEW, &OPEN, &OPEN_FOLDER, &SAVE, &SAVE_AS, &RENAME,
     &Command { keys: SIDE_EXPORT_KEYS, ..EXPORT }, &PRINT,
+    &DAILY_NOTE, &CHOOSE_DAILY_TEMPLATE,
 ];
 /// A tool that starts and opens, but saves nothing itself.
 pub const OPENING: [&Command; 2] = [&NEW, &OPEN];

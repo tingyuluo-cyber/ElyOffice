@@ -1,6 +1,11 @@
 //! Korean mark messages.
 
 pub(super) const KO: &[(&str, &str)] = &[
+    ("command.file.daily_note", "오늘의 노트"),
+    ("command.file.daily_template", "일일 노트 템플릿 선택..."),
+    ("mark.daily.template_type", "확장자가 .md 또는 .markdown인 템플릿을 선택하세요."),
+    ("mark.daily.template_saved", "일일 노트 템플릿을 {name}(으)로 설정했습니다."),
+    ("mark.daily.failed", "일일 노트: {error}"),
     ("mark.tabs.open", "열린 탭"),
     ("mark.look.wide_edit", "넓은 편집"),
     ("mark.look.wide_preview", "넓은 미리 보기"),

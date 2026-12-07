@@ -25,6 +25,7 @@ pub fn bind(reimu: bool, cx: &mut App) {
     let source = secondary!("/");
     cx.bind_keys([
         KeyBinding::new(commands::OPEN_FOLDER.keys, commands::OpenFolder, at),
+        KeyBinding::new(commands::DAILY_NOTE.keys, commands::DailyNote, at),
         KeyBinding::new(source, ToggleSource, at),
         KeyBinding::new(source, ToggleSource, Some("ElyEditor")),
         KeyBinding::new("f8", crate::look::FocusMode, at),

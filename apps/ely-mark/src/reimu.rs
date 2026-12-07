@@ -37,13 +37,16 @@ pub(crate) fn rail(
     window: &mut Window,
     cx: &mut App,
 ) -> Div {
+    let compact = window.viewport_size().height < px(500.0);
+    let size = if compact { ControlSize::Sm } else { ControlSize::default() };
+    let tool = |id, glyph, label, command, on, cx: &App| tool(id, glyph, label, command, on, size, cx);
     let menu = cx
         .get_menus()
         .filter(|menus| !menus.is_empty())
         .map(|menus| {
             let menu = menu_rows(menus.into_iter().map(OwnedMenuItem::Submenu), window);
             let label = ely_gpui_component::i18n::text(cx, "menu.more", &[]);
-            let trigger = rail_button("reimu-menu-button", glyphs::MENU, label, None, cx)
+            let trigger = rail_button("reimu-menu-button", glyphs::MENU, label, None, size, cx)
                 .debug_selector(|| "reimu-menu-button".into());
             menu_under(
                 "reimu-menu".into(),
@@ -64,7 +67,6 @@ pub(crate) fn rail(
     } else {
         theme.colors.on_accent
     };
-    let compact = window.viewport_size().height < px(500.0);
     let divider = || {
         div()
             .my(rems(if compact { 0.25 } else { 0.5 }))
@@ -105,6 +107,14 @@ pub(crate) fn rail(
             theme.colors.accent
         })
         .children(menu)
+        .child(tool(
+            "reimu-daily-note",
+            glyphs::CALENDAR,
+            text(cx, "command.file.daily_note", &[]),
+            Some(Box::new(commands::DailyNote)),
+            None,
+            cx,
+        ))
         .children(side.then(|| {
             let shown = ely_ui::settings::panels::shown(true, cx);
             tool(
@@ -130,10 +140,10 @@ pub(crate) fn rail(
                     &[],
                 ),
                 None,
+                ControlSize::Sm,
                 cx,
             )
             .debug_selector(|| "reimu-appearance".into())
-            .size(theme.control_height(ControlSize::Sm))
             .on_click(|_, _, cx| appearance::toggle(cx)),
         );
     let Some(active) = active else { return rail };
@@ -182,7 +192,7 @@ pub(crate) fn rail(
                 cx,
             )
         }))
-        .child(wide_tool(active, wide, cx))
+        .child(wide_tool(active, wide, size, cx))
         .children(minimap::fits(window, cx).then(|| {
             tool(
                 "toggle minimap",
@@ -193,7 +203,7 @@ pub(crate) fn rail(
                 cx,
             )
         }))
-        .children((window.viewport_size().height >= px(500.0)).then(|| {
+        .children((!compact).then(|| {
             div()
                 .flex_1()
                 .min_h_0()
@@ -221,7 +231,7 @@ pub(crate) fn rail(
         }))
 }
 
-fn wide_tool(mode: Mode, wide: bool, cx: &App) -> impl IntoElement + use<> {
+fn wide_tool(mode: Mode, wide: bool, size: ControlSize, cx: &App) -> impl IntoElement + use<> {
     let (id, key, action): (&str, &str, Box<dyn Action>) = match mode {
         Mode::Preview => (
             "toggle wide-preview",
@@ -240,6 +250,7 @@ fn wide_tool(mode: Mode, wide: bool, cx: &App) -> impl IntoElement + use<> {
         text(cx, key, &[]),
         Some(action),
         Some(wide),
+        size,
         cx,
     )
 }
@@ -352,9 +363,10 @@ fn tool(
     label: SharedString,
     command: Option<Box<dyn Action>>,
     on: Option<bool>,
+    size: ControlSize,
     cx: &App,
 ) -> Stateful<Div> {
-    rail_button(id, glyph, label, on, cx)
+    rail_button(id, glyph, label, on, size, cx)
         .debug_selector(move || id.into())
         .when_some(command, |button, command| {
             button.on_click(move |_, window, cx| window.dispatch_action(command.boxed_clone(), cx))
@@ -366,6 +378,7 @@ fn rail_button(
     glyph: Glyph,
     label: SharedString,
     on: Option<bool>,
+    size: ControlSize,
     cx: &App,
 ) -> Stateful<Div> {
     let theme = cx.theme();
@@ -378,7 +391,7 @@ fn rail_button(
         (colors.on_accent, colors.on_accent, colors.accent)
     };
     let fg = if selected { on_seal } else { ink };
-    button(id, label, on, ControlSize::default(), cx)
+    button(id, label, on, size, cx)
         .focus_visible(|style| style.border_color(ink))
         .when(!selected, |button| {
             button.hover(|style| style.bg(ink.alpha(0.16)))

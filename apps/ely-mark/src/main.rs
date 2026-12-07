@@ -7,6 +7,7 @@ mod blocks;
 mod clip;
 mod compare;
 mod count;
+mod daily;
 mod desk;
 mod engine;
 mod export;

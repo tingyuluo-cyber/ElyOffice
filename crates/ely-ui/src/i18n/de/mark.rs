@@ -1,6 +1,11 @@
 //! German ElyMark messages.
 
 pub(super) const DE: &[(&str, &str)] = &[
+    ("command.file.daily_note", "Heutige Notiz"),
+    ("command.file.daily_template", "Vorlage für Tagesnotizen auswählen..."),
+    ("mark.daily.template_type", "Eine .md- oder .markdown-Vorlage auswählen."),
+    ("mark.daily.template_saved", "Vorlage für Tagesnotizen auf {name} gesetzt."),
+    ("mark.daily.failed", "Tagesnotiz: {error}"),
     ("mark.tabs.open", "Offene Tabs"),
     ("mark.look.wide_edit", "Breites Bearbeiten"),
     ("mark.look.wide_preview", "Breite Vorschau"),

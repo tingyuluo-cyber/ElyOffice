@@ -1,6 +1,11 @@
 //! Japanese words for ElyMark.
 
 pub(super) const JA: &[(&str, &str)] = &[
+    ("command.file.daily_note", "今日のノート"),
+    ("command.file.daily_template", "日次ノートのテンプレートを選択..."),
+    ("mark.daily.template_type", "拡張子が .md または .markdown のテンプレートを選択してください"),
+    ("mark.daily.template_saved", "日次ノートのテンプレートを {name} に設定しました"),
+    ("mark.daily.failed", "日次ノート: {error}"),
     ("mark.tabs.open", "開いているタブ"),
     ("mark.look.wide_edit", "ワイド編集"),
     ("mark.look.wide_preview", "ワイドプレビュー"),

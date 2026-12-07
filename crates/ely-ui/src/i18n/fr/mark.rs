@@ -1,6 +1,11 @@
 //! French ElyMark messages.
 
 pub(super) const FR: &[(&str, &str)] = &[
+    ("command.file.daily_note", "Note du jour"),
+    ("command.file.daily_template", "Choisir un modèle de note quotidienne..."),
+    ("mark.daily.template_type", "Choisissez un modèle .md ou .markdown."),
+    ("mark.daily.template_saved", "Modèle de note quotidienne défini sur {name}."),
+    ("mark.daily.failed", "Note quotidienne: {error}"),
     ("mark.tabs.open", "Onglets ouverts"),
     ("mark.look.wide_edit", "Édition large"),
     ("mark.look.wide_preview", "Aperçu large"),

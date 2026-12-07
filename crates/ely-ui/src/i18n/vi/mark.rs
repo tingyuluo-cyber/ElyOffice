@@ -1,6 +1,11 @@
 //! Vietnamese words for ElyMark.
 
 pub(super) const VI: &[(&str, &str)] = &[
+    ("command.file.daily_note", "Ghi chú hôm nay"),
+    ("command.file.daily_template", "Chọn mẫu ghi chú hằng ngày..."),
+    ("mark.daily.template_type", "Chọn mẫu .md hoặc .markdown."),
+    ("mark.daily.template_saved", "Đã đặt mẫu ghi chú hằng ngày thành {name}."),
+    ("mark.daily.failed", "Ghi chú hằng ngày: {error}"),
     ("mark.tabs.open", "Thẻ đang mở"),
     ("mark.look.wide_edit", "Chỉnh sửa rộng"),
     ("mark.look.wide_preview", "Xem trước rộng"),

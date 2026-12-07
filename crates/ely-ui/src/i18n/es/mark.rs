@@ -1,6 +1,11 @@
 //! Spanish words for ElyMark.
 
 pub(super) const ES: &[(&str, &str)] = &[
+    ("command.file.daily_note", "Nota de hoy"),
+    ("command.file.daily_template", "Elegir plantilla para notas diarias..."),
+    ("mark.daily.template_type", "Elige una plantilla .md o .markdown."),
+    ("mark.daily.template_saved", "Plantilla de notas diarias establecida en {name}."),
+    ("mark.daily.failed", "Nota diaria: {error}"),
     ("mark.tabs.open", "Pestañas abiertas"),
     ("mark.look.wide_edit", "Edición ancha"),
     ("mark.look.wide_preview", "Vista previa ancha"),

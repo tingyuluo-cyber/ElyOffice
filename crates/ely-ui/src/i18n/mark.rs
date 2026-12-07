@@ -1,6 +1,11 @@
 //! Words for ElyMark.
 
 pub(super) const EN: &[(&str, &str)] = &[
+    ("command.file.daily_note", "Today's Note"),
+    ("command.file.daily_template", "Choose Daily Note Template..."),
+    ("mark.daily.template_type", "Choose a .md or .markdown template."),
+    ("mark.daily.template_saved", "Daily note template set to {name}."),
+    ("mark.daily.failed", "Daily note: {error}"),
     ("mark.tabs.open", "Open tabs"),
     ("mark.look.wide_edit", "Wide Editing"),
     ("mark.look.wide_preview", "Wide Preview"),
@@ -124,6 +129,11 @@ pub(super) const EN: &[(&str, &str)] = &[
 ];
 
 pub(super) const ZH_CN: &[(&str, &str)] = &[
+    ("command.file.daily_note", "今日日记"),
+    ("command.file.daily_template", "选择日记模板..."),
+    ("mark.daily.template_type", "请选择 .md 或 .markdown 模板."),
+    ("mark.daily.template_saved", "日记模板已设为 {name}."),
+    ("mark.daily.failed", "日记: {error}"),
     ("mark.tabs.open", "打开的标签页"),
     ("mark.look.wide_edit", "宽幅编辑"),
     ("mark.look.wide_preview", "宽幅预览"),
