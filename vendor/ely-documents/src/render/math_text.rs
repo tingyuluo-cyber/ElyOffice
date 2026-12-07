@@ -10,6 +10,7 @@ use gpui::{
 
 use super::{
     OnLink, drawn_text,
+    point::TextHit,
     select::{Gather, Mapped as Shown},
 };
 use crate::{
@@ -52,15 +53,17 @@ impl MathText {
         color_marks: bool,
     ) -> (
         Self,
-        impl Fn(Point<Pixels>, gpui::MouseButton) -> usize + 'static,
+        impl Fn(Point<Pixels>, gpui::MouseButton) -> TextHit + 'static,
     ) {
         let shown = Rc::new(RefCell::new(None));
         let read = shown.clone();
         let at = move |position, button| match &*read.borrow() {
             Some(Shown { layout, swaps }) => {
-                back(swaps, super::point::text_hit(layout, position, button))
+                let mut hit = super::point::text_hit(layout, position, button);
+                hit.at = back(swaps, hit.at);
+                hit
             }
-            None => 0,
+            None => TextHit::default(),
         };
         let text = Self {
             id,
@@ -368,7 +371,7 @@ mod tests {
             let (text, at) = MathText::new("probe".into(), inline, None, None, false);
             *self.found.borrow_mut() = Some((
                 text.shown.clone(),
-                Box::new(move |position| at(position, gpui::MouseButton::Left)),
+                Box::new(move |position| at(position, gpui::MouseButton::Left).at),
             ));
             let shell = gpui::div()
                 .w(gpui::px(self.width))

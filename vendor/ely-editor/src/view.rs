@@ -419,6 +419,7 @@ impl Render for CodeEditor {
                         let resized = top.update(cx, |editor, _| {
                             editor.metrics.wheel = wheel;
                             editor.metrics.top = bounds.origin.y;
+                            editor.painted_scroll_y = editor.scroll_handle().offset().y;
                             let resized = editor.metrics.height != bounds.size.height
                                 || editor.metrics.width != bounds.size.width;
                             editor.metrics.height = bounds.size.height;

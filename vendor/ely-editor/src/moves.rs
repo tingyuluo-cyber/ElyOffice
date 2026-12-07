@@ -44,7 +44,7 @@ impl CodeEditor {
             return false;
         }
         let end = self.frame.rows.len() - self.pad;
-        at.y >= self.metrics.top + handle.offset().y + self.frame.line * end
+        self.painted_row_at(at.y).is_some_and(|row| row >= end)
     }
 
     pub(crate) fn press_end_space(

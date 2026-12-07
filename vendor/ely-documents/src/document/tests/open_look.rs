@@ -86,6 +86,76 @@ fn opening_and_clicking_a_long_paragraph_keeps_its_rows_at_fractional_dpi(cx: &m
 }
 
 #[gpui::test]
+fn clicks_on_either_side_of_a_soft_wrap_keep_their_visual_row(cx: &mut TestAppContext) {
+    let source = "中文自动换行".repeat(12);
+    let (document, cx) = open(&source, MarkdownMode::Visual, cx);
+    cx.simulate_scale_factor_change(1.25);
+    cx.simulate_resize(size(px(270.), px(400.)));
+    frames(cx);
+
+    let block = cx.debug_bounds("markdown-block-0").expect("drawn");
+    let (font, _) = super::point::sizes(cx);
+    let (line, left, top) = cx.update(|window, _| {
+        let rem = window.rem_size();
+        (
+            window.pixel_snap(font * crate::render::LINE),
+            block.left() + rems(0.75).to_pixels(rem) + px(2.),
+            block.top() + rems(0.25).to_pixels(rem) + px(1.),
+        )
+    });
+    let (first_y, second_y) = (top + line * 0.5, top + line * 1.5);
+    press_at(left, second_y, MouseButton::Left, cx);
+    let (boundary, right) = document.read_with(cx, |document, cx| {
+        let input = document
+            .open
+            .as_ref()
+            .expect("open paragraph")
+            .input
+            .read(cx);
+        let at = input.offset_for_point(gpui::point(left, second_y));
+        assert!(at > 0 && at < source.len());
+        assert_eq!(input.cursor(), at);
+        let caret = input.caret_bounds().expect("drawn caret");
+        assert!(
+            near(caret.center().y, second_y),
+            "{caret:?} for y={second_y}"
+        );
+        (at, input.bounds().expect("drawn input").right() - px(0.5))
+    });
+
+    for (x, y) in [(right, first_y), (left, second_y)] {
+        press_at(x, y, MouseButton::Left, cx);
+        document.read_with(cx, |document, cx| {
+            let input = document
+                .open
+                .as_ref()
+                .expect("open paragraph")
+                .input
+                .read(cx);
+            assert_eq!(input.cursor(), boundary);
+            let caret = input.caret_bounds().expect("drawn caret");
+            assert!(near(caret.center().y, y), "{caret:?} for y={y}");
+        });
+    }
+    cx.simulate_keystrokes("down");
+    document.read_with(cx, |document, cx| {
+        let input = document
+            .open
+            .as_ref()
+            .expect("open paragraph")
+            .input
+            .read(cx);
+        let caret = input.caret_bounds().expect("drawn caret");
+        assert!(near(caret.center().y, second_y + line), "{caret:?}");
+    });
+    press_at(left, second_y, MouseButton::Left, cx);
+    cx.simulate_input("X");
+    let mut expected = source;
+    expected.insert(boundary, 'X');
+    assert_eq!(super::text(&document, cx), expected);
+}
+
+#[gpui::test]
 fn an_open_heading_keeps_its_size(cx: &mut TestAppContext) {
     let (closed, open, _) = closed_then_open("## Plain heading\n", cx);
     assert!(

@@ -72,6 +72,16 @@ impl CodeEditor {
         }
     }
 
+    /// The row in the frame still on screen while scrolling awaits a redraw.
+    pub(crate) fn painted_row_at(&self, y: Pixels) -> Option<usize> {
+        let metrics = self.metrics;
+        if metrics.line <= Pixels::ZERO {
+            return None;
+        }
+        let local_y = (y - metrics.top).to_f64() - self.painted_scroll_y.to_f64();
+        Some((local_y / metrics.line.to_f64()).floor().max(0.0) as usize)
+    }
+
     /// The offset under a window point, when a row of code is there.
     pub(crate) fn offset_at(
         &self,
@@ -80,12 +90,10 @@ impl CodeEditor {
         cx: &Context<Self>,
     ) -> Option<usize> {
         let metrics = self.metrics;
-        if metrics.line <= Pixels::ZERO || metrics.advance <= Pixels::ZERO {
+        if metrics.advance <= Pixels::ZERO {
             return None;
         }
-        let scrolled = -self.scroll.0.borrow().base_handle.offset().y;
-        let row = ((position.y - metrics.top + scrolled) / metrics.line).floor();
-        let row = row.max(0.0) as usize;
+        let row = self.painted_row_at(position.y)?;
         let Row::Line(line) = *self.frame.rows.get(row)? else {
             return None;
         };
@@ -276,10 +284,10 @@ impl EntityInputHandler for CodeEditor {
                 .count(),
         );
         let metrics = self.metrics;
-        let scrolled = -self.scroll.0.borrow().base_handle.offset().y;
+        let row_top = metrics.line.to_f64() * row as f64 + self.painted_scroll_y.to_f64();
         let origin = point(
             metrics.left + measured.x(column),
-            metrics.top + metrics.line * row as f32 - scrolled,
+            metrics.top + Pixels::from(row_top),
         );
         let wide = measured.x(column + 1) - measured.x(column);
         Some(Bounds::new(origin, gpui::size(wide, metrics.line)))

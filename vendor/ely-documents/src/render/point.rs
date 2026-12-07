@@ -29,6 +29,7 @@ pub(crate) enum Place {
 /// A press on drawn content.
 pub(crate) struct Pointed {
     pub place: Place,
+    pub after_wrap: bool,
     pub link: Option<String>,
     pub image: Option<String>,
     /// The code's text, pressed in a code block.
@@ -45,6 +46,7 @@ impl Pointed {
     fn at(place: Place) -> Self {
         Self {
             place,
+            after_wrap: false,
             link: None,
             image: None,
             code: None,
@@ -56,13 +58,28 @@ impl Pointed {
 /// Takes a press's button and what it fell on.
 pub(crate) type OnPoint = Rc<dyn Fn(Pointed, MouseButton, &mut Window, &mut App)>;
 
+#[derive(Default)]
+pub(super) struct TextHit {
+    pub at: usize,
+    pub after_wrap: bool,
+}
+
 /// Editing uses the nearest insertion point. A context menu uses the glyph under the pointer.
-pub(super) fn text_hit(layout: &TextLayout, position: Point<Pixels>, button: MouseButton) -> usize {
+pub(super) fn text_hit(
+    layout: &TextLayout,
+    position: Point<Pixels>,
+    button: MouseButton,
+) -> TextHit {
     let hit = match button {
         MouseButton::Left => layout.closest_index_for_position(position),
         _ => layout.index_for_position(position),
     };
-    hit.unwrap_or_else(|near| near)
+    let at = hit.unwrap_or_else(|near| near);
+    let after_wrap = button == MouseButton::Left
+        && layout
+            .position_for_index(at)
+            .is_some_and(|caret| position.y >= caret.y + layout.line_height());
+    TextHit { at, after_wrap }
 }
 
 /// `element` hands its left and right presses to `on_point`.
@@ -119,8 +136,9 @@ pub(crate) fn point_lines(
 ) -> AnyElement {
     let text: Rc<str> = Rc::from(text);
     pointable(element, on_point, table, move |event| {
-        let at = text_hit(&layout, event.position, event.button);
+        let TextHit { at, after_wrap } = text_hit(&layout, event.position, event.button);
         Pointed {
+            after_wrap,
             code: code.then(|| text.clone()),
             ..Pointed::at(Place::Lines {
                 text: text.clone(),
@@ -151,7 +169,7 @@ impl Draw<'_> {
     pub(super) fn point_text(
         &self,
         element: AnyElement,
-        at: impl Fn(Point<Pixels>, MouseButton) -> usize + 'static,
+        hit: impl Fn(Point<Pixels>, MouseButton) -> TextHit + 'static,
         inline: &Inline,
     ) -> AnyElement {
         if self.hooks.on_point.is_none() {
@@ -159,9 +177,10 @@ impl Draw<'_> {
         }
         let inline = Rc::new(inline.clone());
         self.pointable(element, move |event| {
-            let at = at(event.position, event.button);
+            let TextHit { at, after_wrap } = hit(event.position, event.button);
             let link = inline.links.iter().find(|(range, _)| range.contains(&at));
             Pointed {
+                after_wrap,
                 link: link.map(|(_, url)| url.clone()),
                 ..Pointed::at(Place::Text(inline.clone(), at))
             }

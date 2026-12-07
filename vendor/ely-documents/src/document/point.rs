@@ -114,7 +114,10 @@ impl MarkdownDocument {
             let landing = match (&pointed.place, at) {
                 (Place::Cell(cell), _) => Landing::Cell(Aim::At(*cell)),
                 (_, Some(at)) if pointed.table => Landing::Cell(Aim::Byte(at)),
-                (_, Some(at)) => Landing::At(at),
+                (_, Some(byte)) => Landing::At {
+                    byte,
+                    after_wrap: pointed.after_wrap,
+                },
                 (_, None) => Landing::End,
             };
             let ix = Some(ix);

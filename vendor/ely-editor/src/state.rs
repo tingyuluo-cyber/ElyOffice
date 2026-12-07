@@ -158,6 +158,7 @@ pub struct CodeEditor {
     /// The text before an input method's composition began, while it runs.
     pub(crate) composing: Option<Snapshot>,
     pub(crate) metrics: Metrics,
+    pub(crate) painted_scroll_y: Pixels,
     /// The caret row, view and line heights last centered.
     pub(crate) centered: Option<(usize, Pixels, Pixels)>,
     /// Typewriter room rows before the text.
@@ -252,6 +253,7 @@ impl CodeEditor {
             marked: None,
             composing: None,
             metrics: Metrics::default(),
+            painted_scroll_y: Pixels::ZERO,
             centered: None,
             pad: 0,
             reveal_edit: false,

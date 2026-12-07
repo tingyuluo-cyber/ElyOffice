@@ -234,10 +234,7 @@ impl CodeEditor {
         if !self.options.soft_wrap || self.frame.stamp != self.buffer.stamp() {
             return None;
         }
-        let scrolled = -self.scroll.0.borrow().base_handle.offset().y;
-        let row = ((position.y - self.metrics.top + scrolled) / self.metrics.line)
-            .floor()
-            .max(0.) as usize;
+        let row = self.painted_row_at(position.y)?;
         let Row::Line(line) = *self.frame.rows.get(row)? else {
             return None;
         };

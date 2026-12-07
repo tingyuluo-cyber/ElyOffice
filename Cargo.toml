@@ -1,12 +1,12 @@
 [workspace]
 resolver = "3"
-members = ["apps/ely-mark", "crates/*", "vendor/ely-documents", "vendor/ely-editor"]
+members = ["apps/ely-mark", "crates/*", "vendor/ely-core", "vendor/ely-documents", "vendor/ely-editor"]
 default-members = ["apps/ely-mark"]
 # Upstream sources and their builds keep their own manifests.
 exclude = ["engines", "reference"]
 
 [workspace.package]
-version = "0.1.30"
+version = "0.1.31"
 edition = "2024"
 rust-version = "1.98"
 license = "MIT"
@@ -87,5 +87,6 @@ gpui-pre-windows = { path = "vendor/gpui-pre-windows" }
 zbus = { path = "vendor/zbus" }
 
 [patch."https://github.com/ELY-Open-Source/Ely-GPUI-Components"]
+ely-core = { path = "vendor/ely-core" }
 ely-documents = { path = "vendor/ely-documents" }
 ely-editor = { path = "vendor/ely-editor" }

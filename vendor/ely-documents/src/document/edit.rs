@@ -22,7 +22,10 @@ pub(super) enum Landing {
     Start,
     End,
     /// A source byte of the drawn read.
-    At(usize),
+    At {
+        byte: usize,
+        after_wrap: bool,
+    },
     /// A table cell, by byte or place.
     Cell(Aim),
 }
@@ -31,7 +34,10 @@ impl Landing {
     /// The same landing after `edit`, if it survives.
     fn moved(self, edit: &Option<(Range<usize>, usize)>) -> Option<Self> {
         Some(match self {
-            Self::At(at) => Self::At(moved(at, edit)?),
+            Self::At { byte, after_wrap } => Self::At {
+                byte: moved(byte, edit)?,
+                after_wrap,
+            },
             Self::Cell(Aim::Byte(at)) => Self::Cell(Aim::Byte(moved(at, edit)?)),
             other => other,
         })
@@ -149,7 +155,7 @@ impl MarkdownDocument {
             _ if cell.is_some() => cell.map(|(_, caret)| caret),
             Landing::Start => Some(0),
             Landing::End | Landing::Cell(_) => None,
-            Landing::At(at) => match moved(at, &written) {
+            Landing::At { byte, .. } => match moved(byte, &written) {
                 Some(at) if range.contains(&at) || at == range.end => Some(at - range.start),
                 _ => {
                     log::warn!("markdown document: the pressed byte left its block");
@@ -161,7 +167,18 @@ impl MarkdownDocument {
         let (input, subscriptions) =
             Self::new_field(source, cell.is_some(), self.color_marks.clone(), window, cx);
         if let Some(caret) = caret {
-            input.update(cx, |input, cx| input.select(caret..caret, cx));
+            input.update(cx, |input, cx| {
+                input.select(caret..caret, cx);
+                if matches!(
+                    landing,
+                    Landing::At {
+                        after_wrap: true,
+                        ..
+                    }
+                ) {
+                    input.prefer_caret_after_wrap();
+                }
+            });
         }
         if focus {
             window.focus(&input.focus_handle(cx), cx);
