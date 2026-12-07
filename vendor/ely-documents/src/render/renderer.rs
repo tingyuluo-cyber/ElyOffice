@@ -23,7 +23,7 @@ impl RenderOnce for MarkdownRenderer {
                 pictures: &self.pictures,
                 on_link: &self.on_link,
                 on_heading: &None,
-                on_point: &None,
+                pointer: None,
                 cell: None,
                 tasks: &None,
                 select: None,

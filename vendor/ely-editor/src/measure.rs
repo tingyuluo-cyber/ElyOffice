@@ -68,6 +68,10 @@ impl Measured {
         }
     }
 
+    pub(crate) fn width(&self) -> Pixels {
+        self.layout.width
+    }
+
     /// The column starting nearest `x`, line end included.
     pub(crate) fn column(&self, x: Pixels) -> usize {
         let starts = self.layout.runs.iter().flat_map(|run| {

@@ -7,7 +7,6 @@ use gpui::{
 };
 
 use super::{
-    cursor::Selection,
     gutter::Cell,
     layout::stack,
     measure::Measured,
@@ -329,7 +328,7 @@ impl CodeEditor {
             .iter()
             .any(|hunk| (hunk.line..hunk.line + hunk.added).contains(&line));
         let entity = cx.entity();
-        let left = x(0);
+        let left = advance;
         let code = div()
             .id(("code", row))
             .relative()
@@ -377,18 +376,18 @@ impl CodeEditor {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |editor, event: &MouseDownEvent, window, cx| {
-                    editor.press(line, event, window, cx)
+                    editor.press(Some(row), event, window, cx)
                 }),
             )
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(move |editor, event: &MouseDownEvent, window, cx| {
-                    editor.secondary_press(line, event, window, cx)
+                    editor.secondary_press(row, event, window, cx)
                 }),
             )
             .on_mouse_move(
                 cx.listener(move |editor, event: &MouseMoveEvent, window, cx| {
-                    editor.drag(line, event, window, cx)
+                    editor.drag(row, event, window, cx)
                 }),
             );
         let cell = if range.start == self.row_range(line).start {
@@ -399,110 +398,5 @@ impl CodeEditor {
         base.child(self.gutter(cell, row, cx))
             .child(code)
             .into_any_element()
-    }
-
-    /// A press on a line: one caret, a word on a double press, the line on a triple; Shift extends, Alt adds a caret.
-    pub(crate) fn press(
-        &mut self,
-        line: usize,
-        event: &MouseDownEvent,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        window.focus(&self.focus, cx);
-        let Some(at) = self.offset_at(event.position, window, cx)
-            .or_else(|| self.end_space(event.position).then(|| self.buffer.len())) else {
-            return;
-        };
-        let chosen = match event.click_count {
-            2 => {
-                let word = self.buffer.word_at(at);
-                vec![Selection {
-                    anchor: word.start,
-                    head: word.end,
-                    goal: None,
-                }]
-            }
-            3.. => {
-                let range = self.buffer.line_range(line);
-                vec![Selection {
-                    anchor: range.start,
-                    head: self.buffer.next(range.end),
-                    goal: None,
-                }]
-            }
-            _ if event.modifiers.shift => {
-                let mut all = self.selections.clone();
-                let primary = all.last_mut().expect("an editor keeps a cursor");
-                primary.head = at;
-                primary.goal = None;
-                all
-            }
-            _ if event.modifiers.alt => {
-                let mut all = self.selections.clone();
-                all.push(Selection::caret(at));
-                all
-            }
-            _ => {
-                self.dragging = true;
-                vec![Selection::caret(at)]
-            }
-        };
-        self.set_selections(chosen, cx);
-        if self.primary().head == at {
-            self.set_upstream_at(at, event.position);
-        }
-    }
-
-    /// A right press keeps a selection it lands in.
-    pub(crate) fn secondary_press(
-        &mut self,
-        _line: usize,
-        event: &MouseDownEvent,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        window.focus(&self.focus, cx);
-        let Some(at) = self.offset_at(event.position, window, cx) else {
-            return;
-        };
-        let held = (self.selections.iter()).any(|selection| {
-            let range = selection.range();
-            !range.is_empty() && (range.start..=range.end).contains(&at)
-        });
-        if !held {
-            self.set_selections(vec![Selection::caret(at)], cx);
-            self.set_upstream_at(at, event.position);
-        }
-    }
-
-    /// A drag over a line stretches the primary selection to where the pointer is.
-    pub(crate) fn drag(
-        &mut self,
-        _line: usize,
-        event: &MouseMoveEvent,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if !self.dragging || !event.dragging() {
-            return;
-        }
-        let Some(at) = self.offset_at(event.position, window, cx) else {
-            return;
-        };
-        let mut all = self.selections.clone();
-        let primary = all.last_mut().expect("an editor keeps a cursor");
-        if primary.head == at {
-            let upstream = self.upstream_at(at, event.position);
-            if self.upstream.contains(&(self.buffer.stamp(), at)) != upstream.is_some() {
-                self.set_upstream_at(at, event.position);
-                cx.notify();
-            }
-            return;
-        }
-        primary.head = at;
-        primary.goal = None;
-        self.set_selections(all, cx);
-        self.set_upstream_at(at, event.position);
     }
 }

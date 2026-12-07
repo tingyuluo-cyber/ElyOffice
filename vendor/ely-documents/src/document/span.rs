@@ -3,8 +3,8 @@
 use std::{ops::Range, time::Duration};
 
 use gpui::{
-    Context, DispatchPhase, Entity, Focusable as _, IntoElement, MouseMoveEvent, MouseUpEvent,
-    Pixels, Point, Styled, Task, Window, canvas, point,
+    Context, DispatchPhase, Entity, Focusable as _, IntoElement, MouseButton, MouseMoveEvent,
+    MouseUpEvent, Pixels, Point, Styled, Task, Window, canvas, point,
 };
 
 use super::{MarkdownDocument, Open};
@@ -15,10 +15,11 @@ use crate::{
 
 /// How often a drag held past an edge scrolls.
 const TICK: Duration = Duration::from_millis(16);
+const DRAG_THRESHOLD: f64 = 2.0;
 
 /// A left press that may drag past its blocks.
-#[derive(Default)]
 pub(super) struct Drag {
+    origin: Point<Pixels>,
     /// The field grew; the document moves the head.
     across: bool,
     /// The pointer, last seen.
@@ -62,11 +63,16 @@ impl MarkdownDocument {
     }
 
     /// A press left a field open; a drag may follow.
-    pub(super) fn pressed_open(&mut self) {
+    pub(super) fn pressed_open(&mut self, origin: Point<Pixels>) {
         self.aim = None;
         self.drag = (self.open.as_ref())
             .filter(|open| open.cell.is_none())
-            .map(|_| Drag::default());
+            .map(|_| Drag {
+                origin,
+                across: false,
+                at: None,
+                scrolling: None,
+            });
     }
 
     /// The list item at `position`'s height, else the nearest.
@@ -95,6 +101,9 @@ impl MarkdownDocument {
         let Some(drag) = self.drag.as_mut() else {
             return;
         };
+        if drag.at.is_none() && (position - drag.origin).magnitude() <= DRAG_THRESHOLD {
+            return;
+        }
         drag.at = Some(position);
         if outside && drag.scrolling.is_none() {
             log::debug!("markdown document: a drag past the view scrolls it");
@@ -312,9 +321,11 @@ impl MarkdownDocument {
                 });
                 let lifted = document.clone();
                 window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
-                    if phase == DispatchPhase::Bubble {
+                    if phase == DispatchPhase::Bubble && event.button == MouseButton::Left {
                         lifted.update(cx, |document, cx| {
-                            document.follow(event.position, window, cx);
+                            if document.drag.as_ref().is_some_and(|drag| drag.at.is_some()) {
+                                document.follow(event.position, window, cx);
+                            }
                             document.drag = None;
                         });
                     }

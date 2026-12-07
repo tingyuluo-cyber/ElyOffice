@@ -32,7 +32,7 @@ fn short_wrapped_rows_keep_the_caret_at_their_own_end(cx: &mut TestAppContext) {
             .expect("short row hit");
         assert_eq!(at, 12);
         editor.select(std::iter::once(at..at), cx);
-        editor.set_upstream_at(at, position);
+        editor.set_upstream_at(at, Some(1));
         assert_eq!(editor.caret_row(at), Some(1));
     });
 }

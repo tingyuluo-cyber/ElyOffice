@@ -5,12 +5,7 @@ use gpui::{
     Point, UTF16Selection, Window, point,
 };
 
-use super::{
-    cursor::Selection,
-    layout::{Row, Shown},
-    measure::Measured,
-    state::CodeEditor,
-};
+use super::{cursor::Selection, measure::Measured, state::CodeEditor};
 use crate::{
     forms::{from_utf16, to_utf16},
     theme::ActiveTheme,
@@ -78,8 +73,22 @@ impl CodeEditor {
         if metrics.line <= Pixels::ZERO {
             return None;
         }
-        let local_y = (y - metrics.top).to_f64() - self.painted_scroll_y.to_f64();
-        Some((local_y / metrics.line.to_f64()).floor().max(0.0) as usize)
+        let local_y = y.to_f64() - metrics.top.to_f64() - self.painted_scroll_y.to_f64();
+        let row = (local_y / metrics.line.to_f64()).floor().max(0.0) as usize;
+        let next = row.saturating_add(1);
+        // The list rounds each row origin when it places the item.
+        Some(if y >= self.painted_row_top(next) {
+            next
+        } else if y < self.painted_row_top(row) {
+            row.saturating_sub(1)
+        } else {
+            row
+        })
+    }
+
+    fn painted_row_top(&self, row: usize) -> Pixels {
+        self.metrics.top
+            + Pixels::from(self.metrics.line.to_f64() * row as f64 + self.painted_scroll_y.to_f64())
     }
 
     /// The offset under a window point, when a row of code is there.
@@ -89,69 +98,9 @@ impl CodeEditor {
         window: &Window,
         cx: &Context<Self>,
     ) -> Option<usize> {
-        let metrics = self.metrics;
-        if metrics.advance <= Pixels::ZERO {
-            return None;
-        }
         let row = self.painted_row_at(position.y)?;
-        let Row::Line(line) = *self.frame.rows.get(row)? else {
-            return None;
-        };
-        if !self.options.soft_wrap {
-            return self.offset_in(line, position.x, window, cx);
-        }
-        let (range, shown) = self.segment_shown(row, line, cx);
-        let measured = Measured::new(
-            &shown,
-            cx.theme().mono_family.clone(),
-            self.metrics.size,
-            self.metrics.advance,
-            window,
-        );
-        let column = measured.column(position.x - self.metrics.left);
-        let text = &self.buffer.text()[range.clone()];
-        let column = shown.back(text, column);
-        Some(
-            range.start
-                + text
-                    .char_indices()
-                    .nth(column)
-                    .map_or(text.len(), |(at, _)| at),
-        )
-    }
-
-    /// The offset nearest window x on a line; none for a line the text has since lost.
-    pub(crate) fn offset_in(
-        &self,
-        line: usize,
-        x: Pixels,
-        window: &Window,
-        cx: &Context<Self>,
-    ) -> Option<usize> {
-        if line >= self.buffer.lines() {
-            return None;
-        }
-        let (shown, measured) = self.measured(line, window, cx);
-        let column = measured.column(x - self.metrics.left);
-        Some(
-            self.buffer
-                .offset(line, shown.back(self.row_text(line), column)),
-        )
-    }
-
-    /// A line as drawn and laid out.
-    fn measured(&self, line: usize, window: &Window, cx: &Context<Self>) -> (Shown, Measured) {
-        let text = self.row_text(line);
-        let shown = Shown::new(text, self.notes(line, cx), self.styles(line, cx));
-        let family = cx.theme().mono_family.clone();
-        let measured = Measured::new(
-            &shown,
-            family,
-            self.metrics.size,
-            self.metrics.advance,
-            window,
-        );
-        (shown, measured)
+        self.hit_on_row(row, position.x, window, cx)
+            .map(|hit| hit.at)
     }
 
     fn utf16_range(&self, range: &Range<usize>) -> Range<usize> {
@@ -284,11 +233,7 @@ impl EntityInputHandler for CodeEditor {
                 .count(),
         );
         let metrics = self.metrics;
-        let row_top = metrics.line.to_f64() * row as f64 + self.painted_scroll_y.to_f64();
-        let origin = point(
-            metrics.left + measured.x(column),
-            metrics.top + Pixels::from(row_top),
-        );
+        let origin = point(metrics.left + measured.x(column), self.painted_row_top(row));
         let wide = measured.x(column + 1) - measured.x(column);
         Some(Bounds::new(origin, gpui::size(wide, metrics.line)))
     }

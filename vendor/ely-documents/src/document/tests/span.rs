@@ -30,7 +30,7 @@ fn drawn(name: &str, cx: &mut VisualTestContext) -> Option<Bounds<Pixels>> {
 /// Presses block `from`, then moves to block `to`.
 fn drag(from: usize, to: usize, cx: &mut VisualTestContext) {
     let start = drawn(&format!("markdown-block-{from}"), cx).expect("drawn");
-    let at = point(start.left() + px(4.0), start.top() + px(4.0));
+    let at = point(start.right() - px(4.0), start.bottom() - px(2.0));
     cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
     cx.run_until_parked();
     let target = drawn(&format!("markdown-block-{to}"), cx).expect("drawn");

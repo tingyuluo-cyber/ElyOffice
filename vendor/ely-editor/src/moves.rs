@@ -54,7 +54,32 @@ impl CodeEditor {
         cx: &mut Context<Self>,
     ) {
         if self.end_space(event.position) {
-            self.press(self.buffer.lines() - 1, event, window, cx);
+            self.press(None, event, window, cx);
+        }
+    }
+
+    /// Routes clicks in the writing view's margins to the row at that height.
+    #[doc(hidden)]
+    pub fn press_beside(
+        &mut self,
+        event: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let view = self.scroll_handle().bounds();
+        if view.contains(&event.position)
+            || event.position.y < view.top()
+            || event.position.y >= view.bottom()
+        {
+            return;
+        }
+        let Some(row) = self.painted_row_at(event.position.y) else {
+            return;
+        };
+        if matches!(self.frame.rows.get(row), Some(Row::Line(_))) {
+            self.press(Some(row), event, window, cx);
+        } else if self.options.scroll_past_end && row >= self.frame.rows.len() - self.pad {
+            self.press(None, event, window, cx);
         }
     }
 

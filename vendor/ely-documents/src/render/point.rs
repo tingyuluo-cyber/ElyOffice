@@ -1,8 +1,8 @@
-use std::rc::Rc;
+use std::{cell::RefCell, rc::Rc};
 
 use gpui::{
-    AnyElement, App, Div, InteractiveElement, IntoElement as _, MouseButton, MouseDownEvent,
-    ParentElement as _, Pixels, Point, TextLayout, Window, div,
+    AnyElement, App, Bounds, Div, InteractiveElement, IntoElement as _, MouseButton,
+    MouseDownEvent, ParentElement as _, Pixels, Point, TextLayout, Window, div,
 };
 
 use super::{Draw, table::CellAt};
@@ -56,7 +56,75 @@ impl Pointed {
 }
 
 /// Takes a press's button and what it fell on.
-pub(crate) type OnPoint = Rc<dyn Fn(Pointed, MouseButton, &mut Window, &mut App)>;
+pub(crate) type OnPoint = Rc<dyn Fn(Pointed, Point<Pixels>, MouseButton, &mut Window, &mut App)>;
+
+type Locate = Rc<dyn Fn(Point<Pixels>, MouseButton) -> Pointed>;
+
+struct TextTarget {
+    bounds: Box<dyn Fn() -> Option<Bounds<Pixels>>>,
+    locate: Locate,
+    table: bool,
+}
+
+/// The painted text that can receive a click in a block's padding or gaps.
+#[derive(Clone)]
+pub(crate) struct BlockPointer {
+    on_point: OnPoint,
+    targets: Rc<RefCell<Vec<TextTarget>>>,
+}
+
+impl BlockPointer {
+    pub(crate) fn new(on_point: OnPoint) -> Self {
+        Self {
+            on_point,
+            targets: Rc::default(),
+        }
+    }
+
+    fn nearest(&self, position: Point<Pixels>) -> Option<Pointed> {
+        let targets = self.targets.borrow();
+        let target = targets
+            .iter()
+            .filter_map(|target| {
+                let bounds = (target.bounds)()?;
+                (bounds.size.height > Pixels::ZERO)
+                    .then_some((text_distance(bounds, position), target))
+            })
+            .min_by_key(|(distance, _)| *distance)?
+            .1;
+        let mut pointed = (target.locate)(position, MouseButton::Left);
+        pointed.table = target.table;
+        Some(pointed)
+    }
+
+    pub(crate) fn press_gap(
+        &self,
+        position: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> bool {
+        let Some(pointed) = self.nearest(position) else {
+            return false;
+        };
+        (self.on_point)(pointed, position, MouseButton::Left, window, cx);
+        true
+    }
+}
+
+/// The nearest row takes precedence over horizontal distance to text.
+pub(crate) fn text_distance(
+    bounds: Bounds<Pixels>,
+    position: Point<Pixels>,
+) -> (Pixels, bool, Pixels) {
+    let vertical = (bounds.top() - position.y)
+        .max(position.y - bounds.bottom())
+        .max(Pixels::ZERO);
+    let outside = position.y < bounds.top() || position.y >= bounds.bottom();
+    let horizontal = (bounds.left() - position.x)
+        .max(position.x - bounds.right())
+        .max(Pixels::ZERO);
+    (vertical, outside, horizontal)
+}
 
 #[derive(Default)]
 pub(super) struct TextHit {
@@ -85,12 +153,12 @@ pub(super) fn text_hit(
 /// `element` hands its left and right presses to `on_point`.
 fn pointable(
     element: AnyElement,
-    on_point: &Option<OnPoint>,
+    pointer: Option<&BlockPointer>,
     table: bool,
     point: impl Fn(&MouseDownEvent) -> Pointed + 'static,
 ) -> AnyElement {
-    match on_point {
-        Some(_) => pressed(div().child(element), on_point, table, point).into_any_element(),
+    match pointer {
+        Some(_) => pressed(div().child(element), pointer, table, point).into_any_element(),
         None => element,
     }
 }
@@ -98,11 +166,11 @@ fn pointable(
 /// `element` itself takes the presses `pointable` hands on.
 fn pressed<E: InteractiveElement>(
     element: E,
-    on_point: &Option<OnPoint>,
+    pointer: Option<&BlockPointer>,
     table: bool,
     point: impl Fn(&MouseDownEvent) -> Pointed + 'static,
 ) -> E {
-    let Some(on_point) = on_point.clone() else {
+    let Some(on_point) = pointer.map(|pointer| pointer.on_point.clone()) else {
         return element;
     };
     let point = Rc::new(point);
@@ -117,12 +185,33 @@ fn pressed<E: InteractiveElement>(
             cx.stop_propagation();
             let mut pointed = point(event);
             pointed.table |= table;
-            on_point(pointed, button, window, cx);
+            on_point(pointed, event.position, button, window, cx);
         }
     };
     element
         .on_mouse_down(MouseButton::Left, press(MouseButton::Left))
         .on_mouse_down(MouseButton::Right, press(MouseButton::Right))
+}
+
+fn point_text_target(
+    element: AnyElement,
+    pointer: Option<&BlockPointer>,
+    table: bool,
+    bounds: impl Fn() -> Option<Bounds<Pixels>> + 'static,
+    locate: impl Fn(Point<Pixels>, MouseButton) -> Pointed + 'static,
+) -> AnyElement {
+    let Some(pointer) = pointer else {
+        return element;
+    };
+    let locate: Locate = Rc::new(locate);
+    pointer.targets.borrow_mut().push(TextTarget {
+        bounds: Box::new(bounds),
+        locate: locate.clone(),
+        table,
+    });
+    pointable(element, Some(pointer), table, move |event| {
+        locate(event.position, event.button)
+    })
 }
 
 /// Drawn `text`, its lines written from source byte `from`.
@@ -131,22 +220,29 @@ pub(crate) fn point_lines(
     layout: TextLayout,
     text: &str,
     from: usize,
-    on_point: &Option<OnPoint>,
+    pointer: Option<&BlockPointer>,
     (table, code): (bool, bool),
 ) -> AnyElement {
     let text: Rc<str> = Rc::from(text);
-    pointable(element, on_point, table, move |event| {
-        let TextHit { at, after_wrap } = text_hit(&layout, event.position, event.button);
-        Pointed {
-            after_wrap,
-            code: code.then(|| text.clone()),
-            ..Pointed::at(Place::Lines {
-                text: text.clone(),
-                from,
-                at,
-            })
-        }
-    })
+    let bounds = layout.clone();
+    point_text_target(
+        element,
+        pointer,
+        table,
+        move || bounds.laid_out_bounds(),
+        move |position, button| {
+            let TextHit { at, after_wrap } = text_hit(&layout, position, button);
+            Pointed {
+                after_wrap,
+                code: code.then(|| text.clone()),
+                ..Pointed::at(Place::Lines {
+                    text: text.clone(),
+                    from,
+                    at,
+                })
+            }
+        },
+    )
 }
 
 impl Draw<'_> {
@@ -155,12 +251,12 @@ impl Draw<'_> {
         element: AnyElement,
         point: impl Fn(&MouseDownEvent) -> Pointed + 'static,
     ) -> AnyElement {
-        pointable(element, self.hooks.on_point, self.table.get(), point)
+        pointable(element, self.hooks.pointer, self.table.get(), point)
     }
 
     /// A table cell taking its presses, past its text too.
     pub(super) fn pressed_cell(&self, cell: Div, at: CellAt) -> Div {
-        pressed(cell, self.hooks.on_point, true, move |_| {
+        pressed(cell, self.hooks.pointer, true, move |_| {
             Pointed::at(Place::Cell(at))
         })
     }
@@ -169,22 +265,29 @@ impl Draw<'_> {
     pub(super) fn point_text(
         &self,
         element: AnyElement,
+        bounds: impl Fn() -> Option<Bounds<Pixels>> + 'static,
         hit: impl Fn(Point<Pixels>, MouseButton) -> TextHit + 'static,
         inline: &Inline,
     ) -> AnyElement {
-        if self.hooks.on_point.is_none() {
+        if self.hooks.pointer.is_none() {
             return element;
         }
         let inline = Rc::new(inline.clone());
-        self.pointable(element, move |event| {
-            let TextHit { at, after_wrap } = hit(event.position, event.button);
-            let link = inline.links.iter().find(|(range, _)| range.contains(&at));
-            Pointed {
-                after_wrap,
-                link: link.map(|(_, url)| url.clone()),
-                ..Pointed::at(Place::Text(inline.clone(), at))
-            }
-        })
+        point_text_target(
+            element,
+            self.hooks.pointer,
+            self.table.get(),
+            bounds,
+            move |position, button| {
+                let TextHit { at, after_wrap } = hit(position, button);
+                let link = inline.links.iter().find(|(range, _)| range.contains(&at));
+                Pointed {
+                    after_wrap,
+                    link: link.map(|(_, url)| url.clone()),
+                    ..Pointed::at(Place::Text(inline.clone(), at))
+                }
+            },
+        )
     }
 
     /// A code block; its lines start at source byte `from`.
@@ -202,7 +305,7 @@ impl Draw<'_> {
                 layout,
                 text,
                 from,
-                self.hooks.on_point,
+                self.hooks.pointer,
                 (table, true),
             ),
             None => {

@@ -5,12 +5,13 @@ impl MarkdownDocument {
     pub(super) fn block_item(
         &mut self,
         ix: usize,
+        painted: &PaintedBlocks,
         _: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let editing = self.mode == MarkdownMode::Visual;
         let drawn = editing && ix < self.parsed.blocks.len();
-        let on_point = drawn.then(|| self.on_point(ix, cx));
+        let pointer = drawn.then(|| BlockPointer::new(self.on_point(ix, cx)));
         let tasks = self.task_hooks(ix, cx);
         let gather = self.preview_gather(ix, cx);
         let theme = cx.theme();
@@ -25,9 +26,9 @@ impl MarkdownDocument {
         let open = self.open.as_ref();
         let Some(block) = self.parsed.blocks.get(ix) else {
             return match (open, editing) {
-                (Some(open), _) if open.append => self.field(open, None, cx),
+                (Some(open), _) if open.append => self.field(open, None, painted, cx),
                 (_, true) => self
-                    .pressable(div().id("more").min_h_8(), None, cx)
+                    .pressable(div().id("more").min_h_8(), None, None, painted, cx)
                     .into_any_element(),
                 (_, false) => div().into_any_element(),
             };
@@ -35,7 +36,7 @@ impl MarkdownDocument {
         if let Some(open) = open.filter(|open| open.cell.is_none() && !open.append) {
             let range = &open.range;
             if range.start == block.range.start {
-                return self.field(open, Some(block), cx);
+                return self.field(open, Some(block), painted, cx);
             }
             // Shown in the field above.
             if range.start < block.range.start && block.range.end <= range.end {
@@ -75,7 +76,7 @@ impl MarkdownDocument {
                         pictures: &None,
                         on_link: &self.on_link,
                         on_heading: &self.on_heading,
-                        on_point: &on_point,
+                        pointer: pointer.as_ref(),
                         cell: cell.as_ref(),
                         tasks: &tasks,
                         select: gather.as_ref(),
@@ -105,7 +106,7 @@ impl MarkdownDocument {
                     layout,
                     raw,
                     0,
-                    &on_point,
+                    pointer.as_ref(),
                     (false, false),
                 ))
             }
@@ -122,7 +123,9 @@ impl MarkdownDocument {
             .when(faded, |block| block.opacity(FADED))
             .child(shown);
         match editing {
-            true => self.pressable(block, Some(ix), cx).into_any_element(),
+            true => self
+                .pressable(block, Some(ix), pointer, painted, cx)
+                .into_any_element(),
             false => block.into_any_element(),
         }
     }

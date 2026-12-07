@@ -893,7 +893,9 @@ impl TextLayout {
                 } else {
                     line.index_for_position(position_within_line, line_height)
                 };
-                return hit.map(|at| line_start_ix + at).map_err(|at| line_start_ix + at);
+                return hit
+                    .map(|at| line_start_ix + at)
+                    .map_err(|at| line_start_ix + at);
             }
         }
 
@@ -969,6 +971,11 @@ impl TextLayout {
     /// The bounds of this layout.
     pub fn bounds(&self) -> Bounds<Pixels> {
         self.0.borrow().as_ref().unwrap().bounds.unwrap()
+    }
+
+    /// The text's bounds once it has been prepainted.
+    pub fn laid_out_bounds(&self) -> Option<Bounds<Pixels>> {
+        self.0.borrow().as_ref()?.bounds
     }
 
     /// The line height for this layout.

@@ -32,7 +32,7 @@ mod tasks;
 pub(crate) use renderer::draw_nodes;
 use renderer::open_link;
 
-pub(crate) use point::{OnPoint, Place, Pointed, point_lines};
+pub(crate) use point::{BlockPointer, OnPoint, Place, Pointed, point_lines, text_distance};
 pub use select::RightPress;
 use select::{Gather, OnMenu, Selection};
 #[cfg(test)]
@@ -159,7 +159,7 @@ pub(crate) struct Hooks<'a> {
     pub pictures: &'a Option<Rc<Pictures>>,
     pub on_link: &'a Option<OnLink>,
     pub on_heading: &'a Option<OnHeading>,
-    pub on_point: &'a Option<OnPoint>,
+    pub pointer: Option<&'a BlockPointer>,
     /// The cell typed in, drawn in its place.
     pub cell: Option<&'a OpenCell>,
     pub tasks: &'a Option<TaskHooks>,
@@ -270,8 +270,9 @@ impl Draw<'_> {
             if let Some(select) = self.select {
                 select.push(&inline.text, layout.clone(), &inline.links);
             }
+            let bounds = layout.clone();
             let at = move |position, button| point::text_hit(&layout, position, button);
-            return self.point_text(drawn, at, inline);
+            return self.point_text(drawn, move || bounds.laid_out_bounds(), at, inline);
         }
         let (drawn, at) = math_text::MathText::new(
             self.key("math"),
@@ -280,8 +281,10 @@ impl Draw<'_> {
             on_link,
             self.hooks.color_marks,
         );
+        let bounds = drawn.hit_bounds();
         self.point_text(
             drawn.selectable(self.select, cx).into_any_element(),
+            bounds,
             at,
             inline,
         )

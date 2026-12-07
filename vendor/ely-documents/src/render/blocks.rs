@@ -226,7 +226,7 @@ impl Draw<'_> {
             layout,
             text,
             from,
-            self.hooks.on_point,
+            self.hooks.pointer,
             (false, false),
         )
     }

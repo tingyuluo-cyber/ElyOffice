@@ -1,24 +1,28 @@
 use gpui::{
-    AnyElement, App, Axis, ClickEvent, Context, Div, ExternalPaths, Focusable as _, FontWeight,
-    InteractiveElement, IntoElement, KeyBinding, MouseButton, MouseDownEvent, ParentElement,
-    Render, Role, SharedString, StatefulInteractiveElement, Styled, StyledText, Window, actions,
-    canvas, div, list, prelude::FluentBuilder as _, relative,
+    AnyElement, App, Axis, Context, Div, ExternalPaths, FontWeight, InteractiveElement,
+    IntoElement, KeyBinding, MouseButton, MouseDownEvent, ParentElement, Render, Role,
+    StatefulInteractiveElement, Styled, StyledText, Window, actions, canvas, div, list,
+    prelude::FluentBuilder as _, relative,
 };
 
-use super::{MarkdownDocument, edit::Landing, parse::Block};
+use super::MarkdownDocument;
 use crate::{
     forms::{self, Down, SelectDown, SelectUp, Up},
     i18n,
     layout::{ScrollSource, Scrollbar},
-    primitives::FocusRing as _,
     theme::{ActiveTheme, Radius, TextSize, Theme},
     {
         MarkdownMode, TargetBlock,
-        render::{HEAVY, Hooks, LINE, OpenCell, Pointed, draw_nodes, heading_step, point_lines},
+        render::{
+            BlockPointer, HEAVY, Hooks, LINE, OpenCell, draw_nodes, heading_step, point_lines,
+        },
     },
 };
 
 mod blocks;
+mod pointer;
+
+use pointer::{PaintedBlocks, Press};
 
 actions!(
     markdown_document,
@@ -121,137 +125,34 @@ impl MarkdownDocument {
     }
 
     /// List item `ix`, with room at the ends of the document.
-    fn item(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    fn item(
+        &mut self,
+        ix: usize,
+        painted: &PaintedBlocks,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let (first, last) = (ix == 0, ix == self.parsed.blocks.len());
         div()
             .when(first, |item| item.pt(self.top_room))
-            .child(self.block_item(ix, window, cx))
+            .child(self.block_item(ix, painted, window, cx))
             .when(last && self.bottom_room > gpui::Pixels::ZERO, |item| {
                 let room = div().h(self.bottom_room);
                 let room = room.when(
                     self.look.scroll_past_end && self.mode == MarkdownMode::Visual,
                     |room| {
-                        room.cursor_text()
-                            .on_mouse_down(MouseButton::Left, cx.listener(Self::press_end_space))
+                        let press: Press = std::rc::Rc::new(cx.listener(Self::press_end_space));
+                        let click = press.clone();
+                        painted
+                            .track(room.cursor_text(), press)
+                            .on_mouse_down(MouseButton::Left, move |event, window, cx| {
+                                click(event, window, cx)
+                            })
                     },
                 );
                 item.child(room)
             })
             .into_any_element()
-    }
-
-    fn press_end_space(
-        &mut self,
-        event: &MouseDownEvent,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if event.modifiers.secondary(cx) {
-            return;
-        }
-        window.prevent_default();
-        cx.stop_propagation();
-        if let Some(open) = self.open.as_ref().filter(|open| open.append) {
-            open.input.update(cx, |input, cx| {
-                let end = input.text().len();
-                input.select(end..end, cx);
-                window.focus(&input.focus_handle(cx), cx);
-            });
-        } else {
-            self.open(None, Landing::End, true, window, cx);
-        }
-    }
-
-    /// The open block in its closed frame, size and weight.
-    fn field(
-        &self,
-        open: &super::Open,
-        block: Option<&Block>,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let point = Self::point_in_open(cx);
-        // A field over several blocks takes no block's look.
-        let kind = (block.filter(|block| block.range == open.range))
-            .map(|block| (block.kind, block.nodes.is_some()));
-        let text = open_text(kind, self.look.scale, cx.theme());
-        div()
-            .debug_selector(|| "markdown-open".to_string())
-            .on_mouse_down(MouseButton::Right, point)
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|document, _: &MouseDownEvent, _, _| document.pressed_open()),
-            )
-            .px_3()
-            .py_1()
-            .border_1()
-            .border_color(gpui::transparent_black())
-            .child(text.child(open.input.clone()))
-            .into_any_element()
-    }
-
-    /// A right press in the open field points there.
-    fn point_in_open(
-        cx: &mut Context<Self>,
-    ) -> impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static {
-        cx.listener(|document, event: &MouseDownEvent, window, cx| {
-            window.prevent_default();
-            cx.stop_propagation();
-            document.point_open(Some(event.position), cx);
-        })
-    }
-
-    /// `element` opens block `ix`; a right press points.
-    pub(super) fn pressable(
-        &self,
-        element: gpui::Stateful<gpui::Div>,
-        ix: Option<usize>,
-        cx: &mut Context<Self>,
-    ) -> gpui::Stateful<gpui::Div> {
-        let hover = cx.theme().colors.hover.opacity(0.5);
-        let name: SharedString = match ix.and_then(|ix| self.parsed.blocks.get(ix)) {
-            Some(block) => self.parsed.text[block.range.clone()]
-                .trim()
-                .to_string()
-                .into(),
-            None => i18n::text(cx, "documents.append", &[]),
-        };
-        element
-            .role(Role::Button)
-            .aria_label(name)
-            .tab_index(0)
-            .border_1()
-            .border_color(gpui::transparent_black())
-            .focus_ring(cx)
-            .cursor_text()
-            .hover(move |element| element.bg(hover))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(move |document, event: &MouseDownEvent, window, cx| {
-                    // Cmd or Ctrl leaves the press to a link.
-                    if event.modifiers.secondary(cx) {
-                        return;
-                    }
-                    window.prevent_default();
-                    cx.stop_propagation();
-                    document.open(ix, Landing::End, true, window, cx);
-                    document.pressed_open();
-                }),
-            )
-            .on_mouse_down(
-                MouseButton::Right,
-                cx.listener(move |document, _: &MouseDownEvent, window, cx| {
-                    window.prevent_default();
-                    cx.stop_propagation();
-                    document.point(ix, None, Pointed::block(), window, cx);
-                }),
-            )
-            .on_click(
-                cx.listener(move |document, event: &ClickEvent, window, cx| {
-                    if event.is_keyboard() {
-                        document.open(ix, Landing::End, true, window, cx);
-                    }
-                }),
-            )
     }
 }
 
@@ -278,27 +179,40 @@ impl Render for MarkdownDocument {
         self.center_current(cx);
         self.make_room();
         self.follow_edit(window, cx);
-        let blocks = list(self.list.clone(), cx.processor(Self::item)).size_full();
+        let painted = PaintedBlocks::default();
+        let items = painted.clone();
+        let blocks = list(
+            self.list.clone(),
+            cx.processor(move |document, ix, window, cx| document.item(ix, &items, window, cx)),
+        )
+        .size_full();
         let height = self.list.viewport_bounds().size.height;
-        let blocks = div().relative().size_full().child(blocks).when(
-            self.look.scroll_past_end || self.look.typewriter,
-            |blocks| {
-                blocks.child(
-                    canvas(
-                        move |bounds, window, _| {
-                            if bounds.size.height != height {
-                                window.request_animation_frame();
-                            }
-                        },
-                        |_, _, _, _| {},
+        let blocks = div()
+            .relative()
+            .size_full()
+            .when(self.mode == MarkdownMode::Visual, |column| {
+                column.child(painted.before_list())
+            })
+            .child(blocks)
+            .when(
+                self.look.scroll_past_end || self.look.typewriter,
+                |blocks| {
+                    blocks.child(
+                        canvas(
+                            move |bounds, window, _| {
+                                if bounds.size.height != height {
+                                    window.request_animation_frame();
+                                }
+                            },
+                            |_, _, _, _| {},
+                        )
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .size_full(),
                     )
-                    .absolute()
-                    .top_0()
-                    .left_0()
-                    .size_full(),
-                )
-            },
-        );
+                },
+            );
         // The text column: its measure, font, centered.
         let column = |content: gpui::AnyElement, look: &super::DocumentLook| {
             div().size_full().flex().justify_center().child(
@@ -326,8 +240,27 @@ impl Render for MarkdownDocument {
             Axis::Vertical,
         )
         .auto();
+        let list = self.list.clone();
+        let press_beside_visual =
+            move |event: &MouseDownEvent, window: &mut Window, cx: &mut App| {
+                let view = list.viewport_bounds();
+                if !view.contains(&event.position)
+                    && event.position.y >= view.top()
+                    && event.position.y < view.bottom()
+                {
+                    painted.press_nearest(event, window, cx);
+                }
+            };
         let body = match self.mode {
             MarkdownMode::Source => Self::source_actions(root, cx)
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|document, event, window, cx| {
+                        document
+                            .editor
+                            .update(cx, |editor, cx| editor.press_beside(event, window, cx));
+                    }),
+                )
                 .capture_action(cx.listener(|document, _: &crate::editor::Paste, _, cx| {
                     if document.paste_picture(cx) {
                         cx.stop_propagation();
@@ -356,6 +289,7 @@ impl Render for MarkdownDocument {
                 .aria_label(i18n::text(cx, "documents.document", &[]))
                 .key_context(CONTEXT)
                 .track_focus(&self.focus)
+                .on_mouse_down(MouseButton::Left, press_beside_visual)
                 .on_action(cx.listener(|document, _: &Undo, window, cx| {
                     document.history(false, window, cx);
                 }))

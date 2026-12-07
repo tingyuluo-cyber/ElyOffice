@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use gpui::{Context, Pixels, Point, SharedString, TextRun, Window, font};
+use gpui::{Context, Pixels, SharedString, TextRun, Window, font};
 use unicode_segmentation::UnicodeSegmentation as _;
 
 use super::{
@@ -230,11 +230,10 @@ impl CodeEditor {
             .map(|(row, _)| row)
     }
 
-    pub(crate) fn upstream_at(&self, at: usize, position: Point<Pixels>) -> Option<(u64, usize)> {
+    pub(crate) fn upstream_at(&self, at: usize, row: usize) -> Option<(u64, usize)> {
         if !self.options.soft_wrap || self.frame.stamp != self.buffer.stamp() {
             return None;
         }
-        let row = self.painted_row_at(position.y)?;
         let Row::Line(line) = *self.frame.rows.get(row)? else {
             return None;
         };
@@ -242,9 +241,9 @@ impl CodeEditor {
         (at == range.end && at < self.row_range(line).end).then_some((self.buffer.stamp(), at))
     }
 
-    pub(crate) fn set_upstream_at(&mut self, at: usize, position: Point<Pixels>) {
+    pub(crate) fn set_upstream_at(&mut self, at: usize, row: Option<usize>) {
         self.upstream.remove(&(self.buffer.stamp(), at));
-        if let Some(upstream) = self.upstream_at(at, position) {
+        if let Some(upstream) = row.and_then(|row| self.upstream_at(at, row)) {
             self.upstream.insert(upstream);
         }
     }

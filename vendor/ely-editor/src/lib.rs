@@ -27,6 +27,7 @@ mod layout;
 mod line;
 mod measure;
 mod moves;
+mod pointer;
 mod preview;
 mod problems;
 mod prose;

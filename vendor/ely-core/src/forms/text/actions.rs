@@ -345,20 +345,27 @@ impl TextInput {
         window.show_character_palette();
     }
 
-    fn mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+    /// Handles a press routed by the text field's owner from adjacent padding.
+    #[doc(hidden)]
+    pub fn press_at(
+        &mut self,
+        event: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.disabled {
             return;
         }
         window.focus(&self.focus, cx);
-        let at = self.offset_for_point(event.position);
-        match event.click_count {
-            2 => {
+        let (at, on_text) = self.hit_for_point(event.position);
+        match (event.click_count, on_text) {
+            (2, true) => {
                 let word = edit::word_at(&self.text, at);
                 self.selection = word;
                 self.reversed = false;
                 cx.notify();
             }
-            3.. => {
+            (3.., true) => {
                 self.selection = edit::line_start(&self.text, at)..edit::line_end(&self.text, at);
                 self.reversed = false;
                 cx.notify();
@@ -458,7 +465,7 @@ impl Render for TextInput {
             .on_action(cx.listener(Self::newline))
             .on_action(cx.listener(Self::submit))
             .on_action(cx.listener(Self::show_character_palette))
-            .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
+            .on_mouse_down(MouseButton::Left, cx.listener(Self::press_at))
             .on_mouse_down(MouseButton::Right, cx.listener(Self::secondary_down))
             .on_mouse_move(cx.listener(Self::mouse_move))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::mouse_up))

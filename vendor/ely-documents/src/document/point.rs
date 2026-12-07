@@ -1,4 +1,4 @@
-use std::{ops::Range, rc::Rc};
+use std::{ops::Range, rc::Rc, sync::Arc};
 
 use crate::markdown::mdast;
 use gpui::{AppContext as _, Context, Focusable as _, MouseButton, Pixels, Point, Window};
@@ -95,7 +95,7 @@ impl MarkdownDocument {
         let (document, parsed) = (cx.entity().downgrade(), self.parsed.clone());
         let block = parsed.blocks[ix].range.clone();
         let start = block.start;
-        Rc::new(move |pointed, button, window, cx| {
+        Rc::new(move |pointed, position, button, window, cx| {
             // The drawing counts from its block's start.
             let at = match &pointed.place {
                 Place::Text(inline, drawn) => inline.source_at(&parsed.text[start..], *drawn),
@@ -123,6 +123,9 @@ impl MarkdownDocument {
             let ix = Some(ix);
             document
                 .update(cx, |document, cx| {
+                    if !Arc::ptr_eq(&parsed, &document.parsed) {
+                        return;
+                    }
                     // The open cell's padding keeps its typing.
                     let open = match pointed.place {
                         Place::Cell(cell) => document.open_cell(&block) == Some(cell),
@@ -133,7 +136,7 @@ impl MarkdownDocument {
                         (MouseButton::Right, true) => document.point_open(None, cx),
                         (MouseButton::Left, false) => {
                             document.open(ix, landing, true, window, cx);
-                            document.pressed_open();
+                            document.pressed_open(position);
                         }
                         (MouseButton::Right, false) => document.point(ix, at, pointed, window, cx),
                         _ => {}

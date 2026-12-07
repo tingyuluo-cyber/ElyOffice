@@ -21,12 +21,12 @@ pub(super) fn open<'a>(
     (document, cx)
 }
 
-/// Presses block `ix` where it is drawn.
+/// Presses the end of block `ix` where it is drawn.
 pub(super) fn press(ix: usize, modifiers: Modifiers, cx: &mut VisualTestContext) {
     let bounds = cx
         .debug_bounds(Box::leak(format!("markdown-block-{ix}").into_boxed_str()))
         .expect("the block is drawn");
-    let at = point(bounds.left() + px(4.0), bounds.top() + px(4.0));
+    let at = point(bounds.right() - px(4.0), bounds.bottom() - px(2.0));
     cx.simulate_mouse_down(at, MouseButton::Left, modifiers);
     cx.simulate_mouse_up(at, MouseButton::Left, modifiers);
     cx.run_until_parked();
@@ -389,6 +389,7 @@ mod mode_selection;
 mod open_look;
 mod place;
 mod point;
+mod pointer_space;
 mod presses;
 mod preview;
 mod reading;

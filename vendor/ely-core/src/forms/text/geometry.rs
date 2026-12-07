@@ -114,28 +114,35 @@ impl TextInput {
     /// The content offset nearest a window position.
     #[doc(hidden)]
     pub fn offset_for_point(&self, point: Point<Pixels>) -> usize {
+        self.hit_for_point(point).0
+    }
+
+    /// The nearest byte and whether the pointer was inside the row's text.
+    pub(super) fn hit_for_point(&self, point: Point<Pixels>) -> (usize, bool) {
         let Some(layout) = self.layout.as_ref() else {
-            return 0;
+            return (0, false);
         };
         if layout.placeholder {
-            return 0;
+            return (0, false);
         }
         let local = point - layout.bounds.origin + self.scroll;
         if local.y < Pixels::ZERO {
-            return 0;
+            return (0, false);
         }
         let mut top = Pixels::ZERO;
         for (start, line) in layout.lines.iter() {
             let height = line.size(layout.line_height).height;
             if local.y < top + height {
-                let inside = gpui::point(local.x.max(Pixels::ZERO), local.y - top);
-                let index = match line.closest_index_for_position(inside, layout.line_height) {
-                    Ok(index) | Err(index) => index,
-                };
-                return self.content_offset(start + index.min(line.len()));
+                let inside = gpui::point(local.x, local.y - top);
+                let hit = line.closest_index_for_position(inside, layout.line_height);
+                let (Ok(index) | Err(index)) = hit;
+                return (
+                    self.content_offset(start + index.min(line.len())),
+                    hit.is_ok(),
+                );
             }
             top += height;
         }
-        self.text.len()
+        (self.text.len(), false)
     }
 }

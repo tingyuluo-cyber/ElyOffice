@@ -87,6 +87,11 @@ impl MathText {
         }
         self
     }
+
+    pub(super) fn hit_bounds(&self) -> impl Fn() -> Option<Bounds<Pixels>> + 'static {
+        let shown = self.shown.clone();
+        move || shown.borrow().as_ref()?.layout.laid_out_bounds()
+    }
 }
 
 /// Where original byte `at` is drawn.

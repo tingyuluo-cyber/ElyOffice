@@ -145,13 +145,7 @@ impl Selection {
                 continue;
             }
             // A cell can hold several paragraphs; traversal is not sorted by y.
-            let vertical = (bounds.top() - position.y)
-                .max(position.y - bounds.bottom())
-                .max(Pixels::ZERO);
-            let horizontal = (bounds.left() - position.x)
-                .max(position.x - bounds.right())
-                .max(Pixels::ZERO);
-            let distance = (vertical, horizontal);
+            let distance = super::text_distance(bounds, position);
             if nearest.is_none_or(|(best, _)| distance < best) {
                 nearest = Some((distance, k));
             }
