@@ -19,6 +19,27 @@ use gpui::{
 use crate::desk::Desk;
 use crate::reimu::{glyphs, icon_button};
 
+/// A single portable filename in the document's folder.
+pub(crate) fn valid_name(name: &str) -> bool {
+    if name.is_empty()
+        || name.ends_with(['.', ' '])
+        || name.contains(['<', '>', ':', '"', '/', '\\', '|', '?', '*'])
+        || name.chars().any(char::is_control)
+    {
+        return false;
+    }
+    let stem = name
+        .split('.')
+        .next()
+        .unwrap_or_default()
+        .trim_end()
+        .to_ascii_uppercase();
+    !matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        && !stem.strip_prefix("COM").or_else(|| stem.strip_prefix("LPT")).is_some_and(|number| {
+            matches!(number, "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³")
+        })
+}
+
 /// Copy File Name, then Copy Path; roots have no name.
 pub fn copies(menu: Menu, path: &Path, cx: &App) -> Menu {
     let menu = match path.file_name() {

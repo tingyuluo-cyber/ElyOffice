@@ -3,17 +3,27 @@
 use std::{io, path::PathBuf};
 
 use ely_files::SaveState;
-use ely_gpui_component::{forms::TextInput, overlays::PromptDialog, primitives::Severity};
-use ely_office::{Host as _, files::file_name, prelude::*};
+use ely_gpui_component::{
+    buttons::IconButton,
+    forms::TextInput,
+    overlays::PromptDialog,
+    primitives::{IconName, Severity, Tooltip},
+    theme::{ActiveTheme as _, ControlSize, TextSize},
+};
+use ely_office::{Host as _, Tab, files::file_name, prelude::*};
 use ely_ui::{commands, i18n::text};
-use gpui::{AnyElement, AppContext as _, Context, IntoElement as _, Window};
+use gpui::{
+    AnyElement, App, AppContext as _, Context, Div, FontWeight, InteractiveElement as _,
+    IntoElement as _, ParentElement as _, Role, StatefulInteractiveElement as _, Styled as _,
+    Window, div,
+};
 
-use crate::desk::Desk;
+use crate::{desk::Desk, paths::valid_name};
 
 /// The text key saying why `name` is refused.
 fn refused(name: &str) -> Option<&'static str> {
     let name = name.trim();
-    if name.is_empty() || name == "." || name == ".." || name.contains(['/', '\\', '\0']) {
+    if !valid_name(name) {
         return Some("mark.rename.bad");
     }
     let extension = std::path::Path::new(name)
@@ -25,6 +35,60 @@ fn refused(name: &str) -> Option<&'static str> {
 }
 
 impl Desk {
+    pub(crate) fn document_title(
+        &self,
+        tab: &Tab<crate::outside::Extra, crate::engine::Mark>,
+        cx: &App,
+    ) -> Div {
+        let name = tab.name.clone();
+        let saved = tab.session.path().is_some();
+        let (icon, label) = if saved {
+            (IconName::Pencil, "command.file.rename")
+        } else {
+            (IconName::Save, "command.file.save_as")
+        };
+        let edit = IconButton::new("mark-document-name-edit", icon)
+            .size(ControlSize::Sm)
+            .tooltip(text(cx, label, &[]))
+            .on_click(move |_, window, cx| {
+                if saved {
+                    window.dispatch_action(Box::new(commands::Rename), cx);
+                } else {
+                    window.dispatch_action(Box::new(commands::SaveAs), cx);
+                }
+            });
+        let theme = cx.theme();
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap_1()
+            .px_4()
+            .pt_2()
+            .pb_1()
+            .child(
+                div()
+                    .id("mark-document-title")
+                    .debug_selector(|| "mark-document-title".into())
+                    .role(Role::Heading)
+                    .aria_level(1)
+                    .aria_label(name.clone())
+                    .min_w_0()
+                    .truncate()
+                    .text_size(theme.text_size(TextSize::Lg))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(theme.colors.fg)
+                    .tooltip(Tooltip::text(name.clone()))
+                    .child(name),
+            )
+            .child(
+                div()
+                    .flex_none()
+                    .debug_selector(|| "mark-document-name-edit".into())
+                    .child(edit),
+            )
+    }
+
     /// Asks a new name for the active file.
     pub fn on_rename(&mut self, _: &commands::Rename, window: &mut Window, cx: &mut Context<Self>) {
         let Some(tab) = self.active_tab() else {
@@ -85,6 +149,10 @@ impl Desk {
             return self.toast(text(cx, "mark.rename.saving", &[]), Severity::Warning, cx);
         }
         let to = from.with_file_name(name.trim());
+        if to == from {
+            cx.notify();
+            return;
+        }
         let (source, target) = (from.clone(), to.clone());
         cx.spawn(async move |this, cx| {
             let done = cx
@@ -167,7 +235,9 @@ impl Desk {
                 return Ok(Some(format!("tab {}'s Save As", tab.id)));
             }
         }
-        let Some(registry) = registry else { return Ok(None) };
+        let Some(registry) = registry else {
+            return Ok(None);
+        };
         let taken = self.core_mut().sessions.track(registry, key)?;
         Ok(taken.err().map(|other| format!("session {other}'s file")))
     }
@@ -175,13 +245,50 @@ impl Desk {
 
 #[cfg(test)]
 mod tests {
+    use ely_office::prelude::*;
+    use gpui::{Modifiers, TestAppContext};
+
     #[test]
     fn names_need_no_slashes_and_a_markdown_end() {
-        for bad in ["", " ", "..", "a/b.md", "a\\b.md"] {
+        for bad in ["", " ", "..", "a/b.md", "a\\b.md", "a:b.md", "NUL.md"] {
             assert_eq!(super::refused(bad), Some("mark.rename.bad"), "{bad:?}");
         }
         assert_eq!(super::refused("notes.txt"), Some("mark.rename.format"));
         assert_eq!(super::refused("Notes.MD"), None);
         assert_eq!(super::refused("a.markdown"), None);
+    }
+
+    #[gpui::test]
+    fn the_document_title_renames_the_file_in_preview(cx: &mut TestAppContext) {
+        let data = tempfile::tempdir().unwrap();
+        let original = data.path().join("original.md");
+        let renamed = data.path().join("renamed.md");
+        let body = "# Heading\n\nText\n";
+        std::fs::write(&original, body).unwrap();
+        let (desk, cx) = crate::desk::tests::start(cx, data.path());
+        crate::desk::tests::open(&desk, &original, cx);
+        desk.update_in(cx, |desk, window, cx| {
+            desk.switch(crate::view::Mode::Preview, window, cx)
+        });
+        cx.run_until_parked();
+
+        assert!(cx.debug_bounds("mark-document-title").is_some());
+        let edit = cx
+            .debug_bounds("mark-document-name-edit")
+            .expect("title edit button");
+        cx.simulate_click(edit.center(), Modifiers::none());
+        cx.run_until_parked();
+        let field = desk.read_with(cx, |desk, _| desk.naming.as_ref().unwrap().1.clone());
+        field.update(cx, |field, cx| field.set_text("renamed.md", cx));
+        cx.run_until_parked();
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+
+        assert!(!original.exists());
+        assert_eq!(std::fs::read_to_string(renamed).unwrap(), body);
+        assert_eq!(
+            desk.read_with(cx, |desk, _| desk.active_tab().unwrap().name.to_string()),
+            "renamed.md"
+        );
     }
 }

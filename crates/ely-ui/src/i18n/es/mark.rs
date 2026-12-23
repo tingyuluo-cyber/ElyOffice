@@ -3,6 +3,12 @@
 pub(super) const ES: &[(&str, &str)] = &[
     ("command.file.daily_note", "Nota de hoy"),
     ("command.file.daily_template", "Elegir plantilla para notas diarias..."),
+    ("command.file.daily_format", "Formato de nombre de la nota diaria..."),
+    ("mark.daily.format_title", "Nombre de la nota diaria"),
+    ("mark.daily.format_label", "Formato"),
+    ("mark.daily.format_help", "Usa YYYY, MM y DD para el año, mes y día. Puedes añadir separadores o texto."),
+    ("mark.daily.format_invalid", "Introduce un nombre de archivo válido con YYYY, MM y DD."),
+    ("mark.daily.format_example", "YYYY-MM-DD - Diario.md"),
     ("mark.daily.template_type", "Elige una plantilla .md o .markdown."),
     ("mark.daily.template_saved", "Plantilla de notas diarias establecida en {name}."),
     ("mark.daily.failed", "Nota diaria: {error}"),
@@ -197,10 +203,7 @@ pub(super) const ES: &[(&str, &str)] = &[
         "mark.rename.failed",
         "No se pudo cambiar el nombre de {name}: {error}",
     ),
-    (
-        "mark.rename.bad",
-        "Escriba un nombre de archivo sin barras",
-    ),
+    ("mark.rename.bad", "Introduce un nombre de archivo válido"),
     (
         "mark.rename.format",
         "El nombre debe terminar en .{formats}",

@@ -29,7 +29,7 @@ pub(crate) const MENU: Glyph = Glyph {
 };
 pub(crate) const CALENDAR: Glyph = Glyph {
     light: include_bytes!("../../assets/reimu/glyphs/calendar.svg"),
-    dark: include_bytes!("../../assets/reimu/glyphs/calendar.svg"),
+    dark: include_bytes!("../../assets/reimu/glyphs/night/calendar.svg"),
 };
 pub(crate) const PANEL: Glyph = Glyph {
     light: include_bytes!("../../assets/reimu/glyphs/panel.svg"),

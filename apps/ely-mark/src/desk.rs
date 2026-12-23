@@ -60,6 +60,7 @@ pub struct Desk {
     pub look_file: PathBuf,
     pub(crate) daily_settings: ely_platform::settings::Store,
     pub(crate) daily_busy: bool,
+    pub(crate) daily_format: Option<Entity<TextInput>>,
     /// Git's word on the shown file, and which tab asked.
     pub tracked: Option<crate::vcs::Tracked>,
     asked: Option<u64>,
@@ -236,6 +237,7 @@ pub(crate) fn open_in(
             look_file,
             daily_settings: ely_platform::settings::Store::of(&data),
             daily_busy: false,
+            daily_format: None,
             tracked: None,
             asked: None,
             asked_print: None,
@@ -391,6 +393,7 @@ impl Render for Desk {
                 .flex_col()
                 .children(self.outside_banner(cx))
                 .children(large_banner(&tab.view, cx))
+                .child(self.document_title(tab, cx))
                 // Digits keep one width, so columns line up.
                 .child(tabular(div().flex_1().min_h_0()).child(tab.view.clone()))
                 .into_any_element(),
@@ -448,6 +451,7 @@ impl Render for Desk {
             .on_action(cx.listener(Self::on_new))
             .on_action(cx.listener(|desk, _: &commands::DailyNote, _, cx| desk.daily(false, cx)))
             .on_action(cx.listener(|desk, _: &commands::ChooseDailyTemplate, _, cx| desk.daily(true, cx)))
+            .on_action(cx.listener(Self::on_daily_format))
             .on_action(cx.listener(Self::on_save))
             .on_action(cx.listener(Self::on_save_as))
             .on_action(cx.listener(Self::on_rename))
@@ -456,6 +460,7 @@ impl Render for Desk {
             .child(shell)
             .children(self.core_dialog(cx))
             .children(self.naming_element(cx))
+            .children(self.daily_format_dialog(cx))
             .children(self.compare_dialog(cx))
             .children(self.font_dialog(cx))
             .children(self.find_box(cx))
